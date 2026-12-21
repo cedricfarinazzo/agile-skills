@@ -5,11 +5,7 @@ description: "Autonomously build the active sprint/board in Jira dependency orde
 
 # agile_10_implement
 
-## Host execution
-
-**Claude Code:** retain the agent-dispatch and concurrency behavior defined below. **Codex:** use only the inline behavior stated here.
-
-When loaded by Codex, run every phase inline in this context with `concurrency=0`. Never spawn, request, or claim a named agent or subagent; preserve every phase gate, marker, and receipt yourself.
+**On Codex:** run every phase inline (`concurrency=0`), never dispatching an agent; same gates, markers and receipts.
 
 ## Purpose
 
@@ -66,24 +62,13 @@ The project has a **single shared Docker Compose stack**, so stack access is str
 
 - **`concurrency=0` — fully inline.** Every phase runs in the orchestrator's own context via the Skill tool; no `Agent` call at any layer. Same sequence, resume logic, and receipts (written out and checked explicitly). Required when this skill is itself invoked from a dispatched context (dispatch nesting depth is 1).
 - **`concurrency=1` (default) — one ticket at a time**, each phase dispatched to its named agent, no worktree.
-- **`concurrency=N>1` — N caps the tickets IN FLIGHT; it is not a batch size.** Each ticket runs the SAME per-phase chain as `concurrency=1`, one named agent per phase, advancing independently — siblings at *different* phases at once (one planning, one implementing, one in a fix cycle) is the intended steady state. A ticket leaving the pipeline frees its slot immediately. A worktree isolates the filesystem but not the stack, so a concurrent `implement` runs the **stack-free gate only** (lint + unit + typecheck + migration linearity) and defers the **stack-bound tiers** (integration, e2e, apply-on-fresh-DB) to CI — see `implement-code`.
-  - **ONE worktree per TICKET, shared by that ticket's whole phase chain** (`validate`/`plan` read the code, `implement` writes it, `pr` reads the diff — all the SAME tree; a re-dispatched phase continues rather than starting clean):
-    1. **The orchestrator creates it** before dispatching `validate`:
-       `git worktree add .claude/worktrees/<ticket-key> -b <branch-prefix><ticket-key>-<slug> <base-branch>`
-       Already there from an interrupted run? Reuse it (see salvage below).
-    2. **Each phase agent works in it BY ABSOLUTE PATH** — `cd <worktree-path>` in every shell call, `git -C <worktree-path> …` for every git operation; state the path up front in the dispatch prompt. `EnterWorktree` typically **FAILS** for a dispatched agent — **EXPECTED, not a blocker**: fall through to the absolute path. Do **not** pass `isolation: worktree` on these dispatches (it mints a fresh, empty worktree per agent).
-    3. **The orchestrator removes it** in Phase 2b, once the branch has merged.
+- **`concurrency=N>1` — up to N tickets in flight**, each in its own git worktree, running the same per-phase chain independently. **Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-10-implement/references/concurrency.md` before the first dispatch**: worktree setup, admission control, what is deferred to CI, cleanup. It needs CI to run integration and e2e on pull requests; otherwise use `concurrency=1`.
 
-    Do NOT collapse the chain into a single agent to "get" the worktree — that drops per-phase scoping and tools (usually the `validate` transition). The plan reaches the implement agent through its `🤖 plan` marker.
-  - **Precondition:** the consumer repo's CI must run the stack-bound tiers **on pull requests**. Nightly, on-main-only, or behind a manual label → use `concurrency=1`.
-  - **Inside its ticket's worktree an agent mutates freely; the SHARED checkout is off limits to every one of them** — no tree-wide `checkout`, branch switch, stash, or commit there. A failed `EnterWorktree` is NOT `blocked`. Reserve `blocked` for a worktree genuinely **missing or unusable**: then read the shared checkout **read-only** (`git show <ref>:<path>`), never git-mutate it, and emit the receipt with `blocked` naming the path and the failure. Within one ticket phases run strictly one at a time; two tickets never share a worktree.
-  - **The scratch/temp directory is shared across concurrent agents.** Name every scratch file for its work item (`pr-<ticket-key>.md`, never `pr.md`, `body.txt`, `notes.md`), and re-read what actually landed before reporting done.
+**Step down one rung when a mode is unavailable, and say which:** no worktrees → `1`; no agent dispatch (already inside a dispatched context, or no agent tooling) → `0`.
+
+**A dead subagent's work is still in its tree.** `git status --porcelain` and `git log --oneline @{u}..` there show what got done: resume from that before re-dispatching.
 
 Phase 2 monitoring/rework always runs **sequentially** (a red integration check needs the stack to reproduce) but never gates admitting new tickets. Read-only work parallelises freely.
-
-## Codex adapter
-
-Codex does not discover plugin-local named phase agents. When loaded by Codex, run this phase chain inline (`concurrency=0`); do not promise named-agent dispatch. Keep the existing `.claude/worktrees/` convention.
 
 ## Configuration
 
@@ -145,22 +130,6 @@ Starting on PROJ-31.
 
 ---
 
-## Phase 0.5 — Admission control (only when `concurrency > 1`)
-
-Keep N tickets in flight. Whenever a slot frees, admit the next eligible ticket in dependency order, checking **at that moment** against the tickets ALREADY in flight:
-
-1. **Mutually independent only** — no "is blocked by" edge among the in-flight set.
-2. **No planned-file overlap** with a ticket still being **built** — compare `plan` receipt `files-to-touch` (or a light grep, or `agile-8-refinement`'s `sprint-shared-file-audit`). **Binds from `implement` onward only:** run `validate` and `plan` (read-only) for any eligible ticket even while its `implement` waits, so it starts coding the instant a slot frees. **Overlap with a sibling that already has an open PR (`<in-review-status-name>`) does NOT block** — admit it; the merge train rebases anyway.
-3. **At most one migration-adding ticket in flight** — the overlap filter misses two migrations in different files, and neither worktree's linearity gate sees the sibling's.
-
-Announce each admission (`══ admit PROJ-34 — 3/3 in flight ══`), create its worktree, then run Phase 1 for it as its own phase chain. A ticket leaves the pipeline when its PR is open and handed off (or it is skipped/parked); admit its replacement **then**, never after a whole group clears.
-
-**Fallback ladder — step down one rung and say which.** Worktrees unavailable → `concurrency=1`. Agent dispatch unavailable (already inside a dispatched context, or no agent tooling) → **`concurrency=0`, fully inline** (sanctioned, not a violation).
-
-**Salvage: a died subagent's work is still in the ticket's worktree — inspect before re-dispatching.** `git -C <wt> status --porcelain` and `git -C <wt> log --oneline @{u}..` show which phase actually got done; resume there. Delete the worktree and start over only when its state is unusable. (`implement-code` checkpoint-commits and pushes early for this.)
-
----
-
 ## Phase 1 — Per-ticket pipeline (resumable)
 
 For each eligible ticket in dependency order. **Resume first** — never restart a ticket whose earlier phases are done. Detect the resume point from markers, reconcile against the real artifacts, and **trust the artifact** (a phase can crash before or after posting its marker).
@@ -202,18 +171,7 @@ Each sub-skill is idempotent on partial state.
 
 No ticket may be reported `In Review` until its PR was monitored this run — evidenced by a `🤖 rework` marker or a recorded clean-monitor result.
 
-## Phase 2b — Worktree cleanup (only after a `concurrency>1` run, best-effort)
-
-The orchestrator removes the per-ticket worktrees (`.claude/worktrees/<ticket-key>`) this run created — nothing auto-cleans them, and a lingering one holds its branch so a later branch delete fails. One pass after Phase 2:
-
-```bash
-git worktree list --porcelain          # what exists, and which branch each holds
-gh pr list --state merged --limit 100 --json headRefName,headRefOid  # which have landed (a squash merge never shows in git branch --merged)
-git worktree remove <path>             # merged branch only
-git worktree prune                     # drop stale administrative entries
-```
-
-Remove **only** worktrees whose branch is merged and whose tip is that PR's `headRefOid` (anything else is live work). **Never `--force`**: a refusal means something unpushed lives there; report the path. Failure here is a housekeeping item, never a ticket outcome. Pairs with `agile-11-merge-train`'s Phase 4b, which deletes the merged branches.
+**After a `concurrency>1` run**, remove the worktrees whose branch landed (`concurrency.md`, Cleanup).
 
 ## Phase 3 — Final report
 

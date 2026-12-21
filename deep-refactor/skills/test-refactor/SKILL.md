@@ -6,11 +6,7 @@ user-invocable: true
 
 # test-refactor
 
-## Host execution
-
-**Claude Code:** retain the agent-dispatch and concurrency behavior defined below. **Codex:** use only the inline behavior stated here.
-
-When loaded by Codex, run every audit slice, scanner pass, ticket step, and drain step inline and sequentially. Never spawn, request, or claim agents or subagents; replace parallel read-only fan-out with ordered passes over the same disjoint areas, preserving the full evidence and coverage contract.
+**On Codex:** run every audit slice, scanner pass and train step in order inline, never dispatching an agent; same evidence and coverage.
 
 ## Purpose
 
@@ -53,11 +49,9 @@ Classify every test — no test is skipped because it looks fine:
 
 One synthesized document: deletions (each with category + evidence), merges, harness findings, parallel-unsafety inventory, critical-path depth gaps, the load-bearing list, and any production defects the audit uncovered (reported, not fixed). Three baselines attached — per-module coverage, suite wall-clock (same parallelism as CI), and peak memory per worker — **each recorded with the command and the commit that produced it**. Publish where the team can act on it. In Confluence that is the project's `Extras` folder (a direct child of the project root), never under the Roadmap or an Iteration page.
 
-### Cleanup train ledger
+**Ledger:** one row per candidate, per `train.md`. Work whose behavior lacks an owner-boundary test is `Blocked — characterization required`.
 
-The report carries one durable row per candidate: `ID`, protected behavior, evidence, test owner, production/test pins, frozen side, validation command, dependency, and status. Status is exactly `Proposed`, `Approved`, `In progress`, `Blocked`, `Superseded`, `Done`, or `Rejected` (with a one-line reason). Work that cannot be judged because the behavior lacks a trustworthy owner-boundary test is `Blocked — characterization required`; add that proof with production frozen before any code refactor depends on it. A test that is odd-looking but independently protects a real contract is `Deliberate — do not fix`, not cleanup fuel.
-
-**The Phase-2 baselines are a starting measurement, not a fixed yardstick.** This train's whole purpose is to change the suite those numbers describe, so by car 4 the Phase-2 figures describe a tree that no longer exists — test counts, file counts and wall-clock have all moved, and moved *because the earlier cars worked*. Each car therefore re-derives its own baseline at its branch point and reports its delta against that; a car measured against the Phase-2 snapshot is reporting its predecessors' work as its own, or failing a gate for their changes. Likewise every count in a ticket — call sites, spec files, collected tests — is re-derived before planning it, never carried over from the report — see Phase 4.
+**The Phase-2 baselines are a starting measurement.** Earlier cars change the suite on purpose, so each car re-derives its own baseline at its branch point and reports its delta against that.
 
 ## Phase 3 — Ticket
 
@@ -69,39 +63,19 @@ One ticket = one PR, sequenced:
 4. **Runtime-cost fixes** — the profiled speed and memory wins, each PR reporting measured before/after against the Phase-2 baselines.
 5. **Depth additions last** — new tests for critical-path gaps, so they land on the cleaned suite (and are written cheap from the start).
 
-Every ticket lists its own out-of-scope items. Production-code diff in every PR is **empty**, verified mechanically (diff the production paths — zero lines), except a separately-ticketed defect fix that is its own PR.
-
-Every ticket is executable with no audit-session context. State protected behavior, exact in-scope and tempting-but-out-of-scope paths, the retained test owner, frozen production boundary, pins, repository-native commands with expected results, and specific STOP conditions (drift, a new pin, a required production edit, or a failed characterization). End with a **prevention decision**: `Guard added`, `Ownership recorded`, or `No guard justified`. A guard must be the cheapest independent proof, never a brittle implementation grep or a permanent instruction added for ceremony.
+Ticket content: `train.md`. The frozen side is production code; a defect fix is its own ticket and PR.
 
 ## Phase 4 — Drain
 
-- One branch per ticket off current main; isolated worktrees when parallel.
-- **Re-verify at the merged state, not at authoring time.** Each merged car changes the suite the next car's ticket describes: locate every target by content rather than by line number, and re-derive every count and baseline against the branch's own tree rather than trusting the report. A claim that no longer holds is a finding to report before implementing, never a silent skip or a blind apply.
-- **Reconcile the ledger before every car.** Re-check every ready candidate against current main. Mark independently fixed work `Superseded`; refresh drifted evidence and scope before it can run; retain a reintroduced resolved problem as `Possible regression`, not a duplicate; and leave an evidence-backed `Rejected` or `Deliberate — do not fix` row visible so the next audit does not relitigate it. Drain all remaining `Approved` work without pausing for a checkpoint.
-- **Do not hand-roll the drain.** Each ticket goes through the project's normal implement → review → merge pipeline (`agile-10-implement` / `agile-11-merge-train` where installed), so every car carries the same validation, phase markers, review receipts and post-merge postmortem as any other ticket. An audit train is a *source of tickets*, never a parallel process with weaker evidence: a car that merges with no marker trail leaves the board unable to say how the change was reviewed, and that gap is invisible precisely because the code shipped fine.
+**Read `${CLAUDE_PLUGIN_ROOT}/skills/deep-refactor/references/train.md`** (also for the ledger and ticket content above). On top of it:
+
 - **The single-parallel-run invariant.** The whole suite runs in **one parallel invocation in the CI test job**. Never solve a parallelism conflict by splitting the run, serializing a subset, quarantining a file, or adding retries — fix the test's isolation instead: unique temp dirs, ports, database schemas/transactions per worker; no shared mutable globals; no fixed resource names; condition-based waits, never sleeps. Prove order-independence by running with randomized order and full parallelism locally before pushing. A test that only passes serially, in a fixed order, or on retry is a defect with a diagnosis, not an inconvenience with a workaround.
 - **Make hermeticity structural, not aspirational.** Block real network connects at the test-harness level (a socket-level guard that raises instantly, allowing only what the runner itself needs) and patch every seam it exposes. One trap decides the design: a best-effort seam that swallows exceptions swallows the guard's error too and stays green — so pair the blocker with an opt-in trace audit that logs every blocked connect per test, and assert zero residue. Lock the guard itself with tests that prove it raises instantly against an unroutable address.
 - **A wall-clock assertion in a unit test is flaky decoration.** "Completes in under N ms" pays cold-start costs (imports, caches, calendar builds) that say nothing about the property under test and everything about the runner's mood. Assert the *behaviour* that makes it fast — the early return taken, the expensive collaborator never constructed — and delete the stopwatch.
 - **Non-vacuity on everything you touched.** A merged, parametrized, or rewritten test is proven able to fail: inject a defect in its subject, watch it go red, revert. A cleanup PR whose tests all still pass proves nothing by itself — green-after-deletion is exactly what a botched deletion looks like.
 - **A planned mutation that reddens ZERO tests is a finding, not a pass.** It is the only direct evidence that the guard you were about to trust is decorative — the suite cannot see the very defect the test claims to catch. Report it, then either rewrite the guard until the mutation reddens it or re-plan the item; never record it as a completed non-vacuity proof, and never move on because "the tests are green". Expect this to fire on the mutations you were most confident about: a framework that de-duplicates or batches (an in-flight request cache, a scheduler) can absorb the injected defect and leave the count blind, which is itself the finding.
-- **Re-derive before you gate.** Coverage, wall-clock and memory gates are read against the car's own re-derived baseline (Phase 2), not the report's snapshot.
 - Coverage gate per PR: per-module coverage at or above that baseline. A drop is a blocker, not a footnote.
 - Cost gate per PR: wall-clock and peak memory at or below the baseline (measured the same way, same parallelism). A cleanup that makes the suite slower or heavier explains itself in the PR or doesn't merge; a perf win is stated with its numbers, not adjectives. **A measured win far below the ticket's estimate is a finding worth stating plainly** — say so in the PR rather than quoting the estimate; the audit's projection was a hypothesis and the benchmark is the result. **Never quote a wall-clock number measured under concurrent load**: a machine also building sibling cars produces a spread wider than the effect, and any figure drawn from it is noise wearing a decimal point.
-- Merge only on a green CI run you verified yourself; sequential merges; rebase the next branch when file sets intersect. Two identical CI failures are a diagnosis, not a rerun.
-
-## Work discovered mid-phase — finish this ticket's own work; file what is separate
-
-Every phase discovers work its ticket did not plan for. Two decisions, in order, and neither of them is "leave it in a comment":
-
-**1. Does it belong to this ticket?** It does when the change is incomplete, incorrect or inconsistent without it: the ACs, tests and docs for what it changes, a missed call site, a defect or flake its own change exposes, cleanup beside code it edits. Do it here, even when the PR grows. **Filing a follow-up to avoid work is not an option**; "it is more work" and "it touches more files" are not reasons. Test: would a reviewer accept this ticket as done without it? If not, it is this ticket's work.
-
-**2. Otherwise file it.** Separate work (its own design decision or risk, a different area, independent value) gets a ticket. One ticket per separate piece; never split this ticket's own remainder into several small ones. Write it ready to build, with at least two falsifiable acceptance criteria and a Definition of Done: `implement-validate` sends a ticket without them back as Needs Info.
-
-**Which backlog?**
-- **The current sprint** — it blocks the sprint goal, it is a must-have, or a human asked for it.
-- **The product backlog** — everything else, and this is the default. Pulling work into a running sprint is a scope change, not a convenience.
-
-**Point it at creation.** A ticket minted mid-phase never passes back through the refinement skill, so if it is not sized here it is never sized at all, and the sprint's velocity figure silently stops describing the work delivered. Use the project's normal estimation scale; if it truly cannot be sized yet, label it `unsized` with a one-line reason rather than leaving the field empty by default.
 
 ## Definition of done
 

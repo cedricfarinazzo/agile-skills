@@ -41,7 +41,7 @@ On Codex, run `codex plugin add agile-sprint-close@agile-skills` and invoke `$<s
 | **Architect / PM** | Does delivered code match the documented intent (Vision, PRD, ADR, Roadmap, epic ACs)? |
 | **Tech Lead** | Does it hold up under an impartial deep review of all sprint diffs? |
 
-A single Critical from any lens blocks closeout. The report goes to the `Closeouts` container (a Confluence page or folder) in a fixed nine-section layout (a phase not run is marked NOT RUN, never omitted), is read back to check its parent and rendering, and the retro reads it. It catches a sprint whose ACs pass individually but whose wired system fails. Phase 6.5 audits the merge train's Jira links with a bundled stdlib script (`skills/agile-13-sprint-closeout/scripts/audit_merge_train_links.py`; tests beside it, `python3 -m pytest` that dir).
+A single Critical from any lens blocks closeout. The report goes to the `Closeouts` container (a Confluence page or folder) in a fixed nine-section layout (a phase not run is marked NOT RUN, never omitted), is read back to check its parent and rendering, and the retro reads it. It catches a sprint whose ACs pass individually but whose wired system fails. Phase 6.5 picks up the Jira links the merge train reported as failed.
 
 ## QA: confirm after merge
 

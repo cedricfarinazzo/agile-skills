@@ -5,9 +5,7 @@ description: "Mandatory end-of-sprint epic gate, 3 lenses: engineer (smoke + int
 
 # agile_13_sprint_closeout
 
-## Host execution
-
-**Claude Code:** retain the concurrent review phases below. **Codex:** run every phase and review lens sequentially inline; never spawn, request, or claim an agent or subagent. Preserve every gate and the full review coverage.
+**On Codex:** run every phase and lens in order inline, never dispatching an agent; same gates and coverage.
 
 ## Purpose
 
@@ -33,52 +31,9 @@ From the consumer repo's `CLAUDE.md/AGENTS.md`: **`cloudId`** (required); **`con
 
 **Input:** epic key from args (else inferred from sprint context, or ask). Optional `--skip product` (Phase 3 — greenfield repo with no Confluence specs) and `--skip techlead` (Phase 4 — a mid-sprint sanity check only; a real closeout never skips it). Use sparingly; the default is all lenses.
 
-## Confluence structure (canonical — identical across all agile-skills)
+## Confluence structure
 
-Every page is a child of the root folder created by `agile-1`. Read this tree before creating any page; never duplicate one that exists.
-
-```
-📁 [Project Name]                         (root — agile-1)
-├── 📄 Vision Doc — [Project]             (agile-1)
-├── 📄 PRD — [Project]                    (agile-2)
-├── 📄 Design Brief — [Project]           (agile-3 BRIEF)
-├── 📄 Specs UI — [Project]               (agile-3 INTEGRATE)
-├── 📄 ADR — [Project]                    (agile-4; current architecture state)
-├── 📄 Decision Log — [Project]           (agile-5; register, one row per decision)
-│   └── 📄 Decisions D001–D099 — [Project] (full entries by ID range: D100–D199, …)
-├── 📄 Working Agreements — [Project]     (agile-5 creates · agile-15 writes; rules in force: process, planning, operator, ops)
-├── 📄 Roadmap — [Project]                (agile-5 — INDEX only)
-│   ├── 📄 Parking Lot — [Project]        (agile-5; unscheduled and rejected ideas)
-│   ├── 📄 MVP — [Project]                (agile-5; an iteration page)
-│   │   └── 📄 Sprint 1 — [Project]       (agile-9 plans · agile-8 backlog · agile-15 closes)
-│   └── 📄 Iteration N — [Project]        (agile-5 ITERATION)
-│       └── 📄 Sprint N — [Project]
-├── 📁 Retrospectives — [Project]         (container: page or Confluence folder, agile-15; one Retro page per sprint)
-├── 📁 Closeouts — [Project]              (container: page or Confluence folder, agile-13; sibling of Retrospectives, never inside it)
-└── 📁 Extras — [Project]                 (folder; Debt Register (agile-15) + every page this tree does not name)
-```
-
-**Page placement.** Before creating a page, pick its parent from this tree and pass that parent's page id. Under the Roadmap sit only `Parking Lot`, `MVP` and `Iteration N`; under an `MVP` / `Iteration N` page sit only its `Sprint N` pages. A closeout goes in `Closeouts`, a retro in `Retrospectives`, and any page the tree does not name (audit, coverage matrix, investigation, one-off report) in `Extras`. Reuse an existing folder whatever its exact title (`Extras` or `Extras — [Project]`); create it under the root only when absent. After creating, read the page back: a wrong `parentId` is fixed by moving the page (`moveConfluenceContent` through `mcp__atlassian__executeWrite`; on an older server, `mcp__atlassian__updateConfluencePage` with `parentId`), never by creating a second copy.
-
-**Page layouts.** Every page keeps the `##` headings below, in this order, and no others. A heading never carries a status, a date or a skill name, so a section is found by its name. Status lives in the page's `## Properties` (the Roadmap's `## Status` line); history lives in `## Change history` (`Date | Change | By`, one row per edit) and in the edit's version message, never in a status line, a heading or a table cell. Planning-time text is rewritten to the outcome when the sprint closes, not left beside it. agile-planning skills read the field-level templates from `agile-5-roadmap`; other skills use the headings and columns below.
-
-| Page | `##` headings, in order (table columns in brackets) |
-|---|---|
-| Roadmap | Status · Guiding principle · Iterations · Progress · Parking lot · Next step · Change history |
-| MVP / Iteration N | Properties · Goal · Success criteria · Epics in scope · Sprints · Scope changes · Dependencies and risks · Feedback carried in · Research record · Closing summary · Change history |
-| Sprint N | Properties · Goal · Scope · Decisions · Backlog · Build order · Success criteria · Risks · Conclusion · Notes · Change history |
-| Decision Log | Register (ID · Alias · Date · By · Title · Status · Scope · Supersedes / Amends · ADR § · Entry) · Change history |
-| Decisions D###–D### | one `## D### — <title>` per decision: Decision · Why · Alternatives rejected · Consequences · Supersedes / Amends · Source |
-| Parking Lot | Ideas (Idea · Raised · Why parked · Earmark · Link) · Rejected (Idea · Date · By · Why) · Change history |
-| Working Agreements | Rules in force (Rule · Kind · Since · Source · Applies to) · Retired (Rule · Retired · Why) · Change history |
-| Debt Register | Open (Item · Source · Jira · Size · Target) · Closed (Item · Closed · How) · Change history |
-| Retrospectives / Closeouts | Index (one row per report) when the container is a page; a Confluence folder has no body and lists its children itself |
-| Vision Doc · PRD · Design Brief · Specs UI · ADR | the template in the owning skill, ending with Change history |
-| Retro · Closeout | the template in the owning skill (written once) |
-
-**One fact, one home; every other page links to it.** Tickets, points and statuses → Jira. Verdicts and severity counts → the Closeout. Lessons → the Retro. Current architecture → the ADR. Decision text → the Decision Log; elsewhere only its ID and title. Sprint figures → the Sprint page's Properties, rolled up into its Iteration page's `## Sprints` and the Roadmap's `## Progress` **in the same run** that changes them. A dated snapshot that quotes a figure beside a link to its home (a Retro's velocity line, a verdict as the label of a Closeout link) is allowed; a second copy that someone maintains is not. Size budgets, counted on the rendered text (markup excluded): Roadmap ≤ 10k characters, MVP / Iteration page ≤ 30k, Sprint page ≤ 50k.
-
-**A drifted page is fixed, not extended.** A page that breaks its layout — other headings, a changelog in a status line, one fact in several places, contradictory figures, over budget, a page under the wrong parent — is never patched in its old shape and never ignored. Write your own change in the layout, then plan the fix: list the drift and propose `agile-5-roadmap` RESTRUCTURE before finishing, and run it when the user agrees.
+**Before you create, move or restructure a page, read `${CLAUDE_PLUGIN_ROOT}/skills/agile-13-sprint-closeout/references/confluence-structure.md`**: where each page goes, the fixed `##` headings of every page type, one home per fact, size budgets, and what to do with a drifted page. Never create a page that already exists.
 
 ## Phase 0 — Load epic spec
 
@@ -187,26 +142,13 @@ Tear the testing stack down **with volumes** (a stale DB schema is the most comm
 
 **Any smoke failure — including the DNS-exposure step — means the epic is not Done.** File a bug linked to the epic and run the fix PR through `agile-11-merge-train`. No hotfix shortcuts, and never silently fix a closeout bug in main.
 
-## Phase 6.5 — Merge-train Jira-link audit
+## Phase 6.5 — Merge-train links
 
-`agile-11-merge-train` creates `Relates` links between tickets whose PRs collided on shared files — per PR at its 3g, with its Phase 4 reconciling any pair 3g could not reach — recording each in the postmortem with a `Jira link created: relates to <KEY>` or `Jira link failed: relates to <KEY>` line. Without an audit, link-creation failures (network blips, permission errors, partial runs) stay invisible and the coupling leaks into next sprint's planning.
-
-**Run the bundled audit.** It sources `(from_key, to_key, link_type)` from the postmortems (a named pattern family, so a reworded announcement is still read), checks each pair in either direction, and prints the table plus what it examined. Gate on its exit code, never its output: `0` all PASS · `1` a FAIL, or zero announcements over a non-empty ticket set · `2` usage error.
-
-```bash
-S="${CLAUDE_PLUGIN_ROOT}/skills/agile-13-sprint-closeout/scripts/audit_merge_train_links.py"
-python3 "$S" --comments-json dump.json --key-prefix <PROJ>  # {key: [comment bodies]} + dump.links.json {key: issuelinks}
-```
-
-The script is offline and reads no credentials. Build both files from `mcp__atlassian__getJiraIssue` (`fields=comment,issuelinks`; comments from `mcp__atlassian__listJiraIssueComments` where it returns none) for each ticket in the sprint (`mcp__atlassian__searchJiraIssuesUsingJql` lists them); a dump without its `.links.json` sidecar reports every row `read failed`, never PASS. No script possible → verify each pair by hand with `mcp__atlassian__getJiraIssue` (`fields=issuelinks`), confirming a link of the announced type in either direction. For every FAIL, decide before continuing: create it inline (with user confirmation; `createJiraIssueLink` through `mcp__atlassian__executeWrite`, older servers: `mcp__atlassian__createIssueLink`), or file a follow-up if the pairing is disputed. Record the disposition and pass the table to Phase 7.
-
-**Zero announcements over a non-empty ticket set is a METHOD failure, not a pass.** An empty expected set and an unparsed one are the same output. When no announcement is found, derive the expected set from the merges instead: `gh pr view <N> --json files` for each PR the sprint merged, intersect the file sets pairwise, and treat every intersecting pair as an expected `Relates` between their tickets. **State which source produced the table** — announcements or file collisions — because their blind spots differ: prose can be absent, and a collision set cannot see a coupling that shares no file.
-
-**A closeout cannot be green while any pair is FAIL without a recorded disposition** — silent skips are the failure mode this phase exists to prevent. FAILs clustering on one hub ticket are retro input: the merge train's 3g link step may need hardening.
+`agile-11-merge-train` links tickets whose PRs collided, checks each link at 3g and again in its Phase 4. Take its result: search the sprint tickets' postmortem comments for `Jira link failed: relates to <KEY>`. For each one still missing from the ticket's `issuelinks`, create it with the user's confirmation (`createJiraIssueLink` through `mcp__atlassian__executeWrite`, older servers: `mcp__atlassian__createIssueLink`, type `Relates`) or record why not. A sprint merged outside the train has no such record: say so.
 
 ## Phase 7 — Final closeout report
 
-Publish the report in the **`Closeouts` container**, a page or a Confluence folder (see Page placement above): a sibling of `Retrospectives`, never inside it, and never under the Roadmap or an `Iteration N` page, however much the sprint context points there. `agile-15-retro` reads the closeout, not the reverse.
+Publish the report in the **`Closeouts` container**, a page or a Confluence folder (see the Confluence structure reference): a sibling of `Retrospectives`, never inside it, and never under the Roadmap or an `Iteration N` page, however much the sprint context points there. `agile-15-retro` reads the closeout, not the reverse.
 
 **7.0 — Resolve the container by id.** Find `Closeouts` (or `Closeouts — <Project>`), page or Confluence folder, as a direct child of `confluence-project-root`. Missing → create it as a page (parent: project root; body: a short description plus an `## Index` table `Sprint | Period | Verdict | Report`). Its id is the only valid `parentId` for 7.1.
 
@@ -221,12 +163,12 @@ Publish the report in the **`Closeouts` container**, a page or a Confluence fold
 5. **Test coverage** — unit N/N with coverage %, integration N/N against the fresh stack with runtime; link any coverage matrix (it lives in `Extras`, not here).
 6. **Dev-stack smoke + crash monitoring** — "workers + scheduler clean for X min", or the signature, time and outcome.
 7. **Critical bugs found + disposition** — `Finding | Severity | Ticket | Fix status`.
-8. **Merge-train link audit** — `from | to | type | status | link_id | disposition` for every announced link.
+8. **Merge-train link audit** — links the train could not create: `from | to | reason | disposition`, or `none failed`.
 9. **Recommended next steps** — whether to transition the epic to Done; tickets to file; retro notes, especially **test-coverage gaps**, **spec drift** (Phase 3) and **systemic code-quality patterns** worth a convention update (Phase 4).
 
 A phase that did not run keeps its section with **NOT RUN** and the reason, never a silent omission and never a PASS. Tables for structured data, numbered lists for findings. Write for the person closing the sprint — what was checked, what was found, what is left; no process narration, tool logs, raw command output or chat preamble.
 
-**7.2 — Verify before reporting.** Read the page back as HTML with `mcp__atlassian__getConfluenceContent` (`detail: "full"`; older servers: `mcp__atlassian__getConfluencePage`, `contentFormat: "html"`) (a Markdown read shows `**` and `#` on a correct page too): its `parentId` is the folder id from 7.0 (otherwise move it, see Page placement), the nine sections are `<h2>` headings in order, tables are `<table>` elements, and no text holds a literal `|---|`, `**` or a line starting with `#`. Fix and re-read until it passes. **7.3 — Append the index row** (`<Sprint> | <Period> | <Verdict> | <link>`) to the container's `## Index` when it is a page, matching the table's ordering, never replacing the table; a Confluence folder lists its children itself, so skip this. Return the page id + URL so the operator and `agile-15-retro` can link to it.
+**7.2 — Verify before reporting.** Read the page back as HTML with `mcp__atlassian__getConfluenceContent` (`detail: "full"`; older servers: `mcp__atlassian__getConfluencePage`, `contentFormat: "html"`) (a Markdown read shows `**` and `#` on a correct page too): its `parentId` is the folder id from 7.0 (otherwise move it: `moveConfluenceContent` through `mcp__atlassian__executeWrite`, on an older server `mcp__atlassian__updateConfluencePage` with `parentId`), the nine sections are `<h2>` headings in order, tables are `<table>` elements, and no text holds a literal `|---|`, `**` or a line starting with `#`. Fix and re-read until it passes. **7.3 — Append the index row** (`<Sprint> | <Period> | <Verdict> | <link>`) to the container's `## Index` when it is a page, matching the table's ordering, never replacing the table; a Confluence folder lists its children itself, so skip this. Return the page id + URL so the operator and `agile-15-retro` can link to it.
 
 **The epic-level Done transition is not part of this skill** — closeout produces a recommendation, and the user transitions only after acknowledging the report.
 

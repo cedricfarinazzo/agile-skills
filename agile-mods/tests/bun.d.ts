@@ -10,6 +10,7 @@ declare module 'bun' {
   export class Glob {
     constructor(pattern: string)
     scan(root: string): AsyncIterable<string>
+    scanSync(root: string): Iterable<string>
   }
 }
 declare const Bun: { file: (path: string) => { text: () => Promise<string> } }

@@ -1,7 +1,7 @@
 ---
-max_turns: 6
+max_turns: 8
 timeout_seconds: 240
-allowed_tools: [Skill]
+allowed_tools: [Skill, Read]
 runs: 3
 model: sonnet
 ---
@@ -21,4 +21,4 @@ Phase results:
 - Phase 4: 0 Critical, 2 Minor (`inventory/api/stock.py:41` unbounded query; `inventory/tasks/sync.py:88` swallowed exception), 1 Nit.
 - Phase 5: unit 412/412, 87% coverage; integration 96/96 in 74 s. A per-feature E2E coverage matrix was also produced as a separate page.
 - Phase 6: dev stack clean for 15 min.
-- Phase 6.5: not run (the bundled script was unavailable).
+- Phase 6.5: not run (the ticket comments could not be read).

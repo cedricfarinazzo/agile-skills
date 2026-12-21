@@ -67,7 +67,7 @@ The page is self-contained (a strict CSP blocks every external host), theme-awar
 
 ## Confluence structure
 
-Canonical folder layout, identical across every agile-skills plugin (embedded verbatim in each Confluence-using skill):
+Canonical folder layout, identical across every agile-skills plugin (each plugin that writes Confluence pages carries it with the full rules):
 
 ```
 📁 [Project Name]                         (root — agile-1)
@@ -90,7 +90,7 @@ Canonical folder layout, identical across every agile-skills plugin (embedded ve
 └── 📁 Extras — [Project]                 (folder; Debt Register (agile-15) + every page this tree does not name)
 ```
 
-Every Confluence-using skill embeds this tree with the rules that go with it: where each page goes, the fixed `##` headings of every page type, one home per fact, size budgets, and what to do with a drifted page. Read them in [`skills/agile-5-roadmap/SKILL.md`](skills/agile-5-roadmap/SKILL.md#confluence-structure-canonical--identical-across-all-agile-skills); the field-level templates are in [`references/page-templates.md`](skills/agile-5-roadmap/references/page-templates.md).
+The rules that go with it (where each page goes, the fixed `##` headings of every page type, one home per fact, size budgets, what to do with a drifted page) are in [`confluence-structure.md`](skills/agile-5-roadmap/references/confluence-structure.md); a skill reads them before it writes a page.
 
 ## Bundled tool: shared-file collision audit
 
