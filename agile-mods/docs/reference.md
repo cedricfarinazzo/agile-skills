@@ -119,7 +119,7 @@ Commit and PR messages, heredocs written by `cat`/`tee` or read by `git`/`gh`, `
 
 **The push guard** (`guardPush`) refuses a push to `main`/`master` or the repo's configured `base-branch` (by refspec, or bare from a checkout of it), a computed target (`$BRANCH`, `$(…)`), and `--force`, `-f`, `--mirror` or a `+<ref>` without `--force-with-lease`. Refs are read both from the raw text and from the words as the shell resolves them, so a quoted or escaped `main` is caught.
 
-Not seen: a push from a script file, or from a command built at run time out of encoded text. GitHub branch protection on `main` is the backstop for those. When gh or git cannot say which branch or PR, the push is refused.
+Not seen: a push, or a `gh` merge or post, from a script file, or from a command built at run time out of encoded text. GitHub branch protection on `main` is the backstop for those. When gh or git cannot say which branch or PR, the push is refused.
 
 ### Side doors
 

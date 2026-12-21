@@ -220,17 +220,21 @@ function substitutionsOf(command: string): string[] {
 /** Whether a git or gh segment takes word k as text: a message (`-am` too), or what git log searches for. */
 const isText = (words: string[], k: number) =>
   /^(\S*\/)?(git|gh)$/.test(programOf(words)) &&
-  (MESSAGE_FLAG.test(words[k - 1] ?? '') || /^(-[a-z]*m|--grep|-S|-G)$/.test(words[k - 1] ?? '') || /^(--(message|body|title|notes|subject|grep)=|-[SG])/.test(words[k]!))
+  (MESSAGE_FLAG.test(words[k - 1] ?? '') || /^(--grep|-S|-G)$/.test(words[k - 1] ?? '') ||
+    // bundled (`-am`) only where git takes a message
+    (/^-[a-z]*m$/.test(words[k - 1] ?? '') && words.some(w => /^(commit|tag|notes|merge|stash)$/.test(w))) || /^(--(message|body|title|notes|subject|grep)=|-[SG])/.test(words[k]!))
 
 /**
- * Where gh stands in a segment: the word itself, or one the shell computes (`$X pr merge`). -1 when the
+ * Where gh stands in a segment: the word itself, or one the shell computes, options between or not
+ * (`$X -R o/r pr merge`). -1 when the
  * segment starts at `pr` or `issue`, its program computed before a split (`$(…) pr merge`); -2 when nowhere.
  */
 function ghAt(words: string[]): number {
   const g = words.findIndex(w => /(^|\/)gh$/.test(w))
   if (g >= 0) return g
   const sub = words.findIndex((w, i) => /^(pr|issue)$/.test(w) && GH_VERB.test(words[i + 1] ?? ''))
-  return sub === 0 ? -1 : sub > 0 && words[sub - 1]!.includes('$') ? sub - 1 : -2
+  const computed = words.findIndex(w => w.includes('$'))
+  return sub === 0 ? -1 : sub > 0 && computed >= 0 && computed < sub ? computed : -2
 }
 const GH_VERB = /^(comment|review|merge|edit|close|ready|create)$/
 
@@ -258,12 +262,14 @@ function ghCommandsOf(command: string, depth = 0): GhCommand[] {
         }
         repo = true
       }
-      found.push({ words: rest, repo })
+      // behind a computed program, what stands before `pr` is its own wrapper or options
+      const from = /(^|\/)gh$/.test(words[g] ?? '') ? 0 : Math.max(0, rest.findIndex(w => /^(pr|issue)$/.test(w)))
+      found.push({ words: rest.slice(from), repo })
     }
     if (depth < 4 && !reads) {
       // text a program could run, a git alias or pager (`-c alias.x='!gh …'`) included
       words.forEach((w, k) => {
-        if (/\s/.test(w) && /\bgh\b/.test(w) && !isText(words, k)) found.push(...ghCommandsOf(w.replace(/^[\w.-]+=/, '').replace(/^!/, ''), depth + 1))
+        if (/\s/.test(w) && /(\b|^-[A-Za-z]+?)gh\b/.test(w) && !isText(words, k)) found.push(...ghCommandsOf(w.replace(/^[\w.-]+=/, '').replace(/^!/, '').replace(/^-[A-Za-z]+?(?=gh\b)/, ''), depth + 1))
       })
     }
   }
@@ -284,9 +290,16 @@ function hiddenGh(command: string, verb: RegExp): boolean {
   const body = dataHeredocsOut(command)
   const segments = shellWords(withoutHeredocs(body))
   if (segments.every(words => safeSegment(words, SAFE_PROGRAM))) return false
-  const words = [...segments.flatMap(s => s.filter((_, k) => !isText(s, k))), ...heredocBodies(body)].join(' ').split(/[^\w-]+/)
-  return words.includes('gh') && words.some((w, i) => /^(pr|issue)$/.test(w) && verb.test(words[i + 1] ?? ''))
+  // a line that also runs a shell can hand it a message back (`git log --format=%B | sh`): nothing is text there
+  const runs = segments.some(s => RUNNER.test(programOf(s)))
+  const words = [...segments.flatMap(s => s.filter((_, k) => runs || !isText(s, k))), ...heredocBodies(body)].join(' ').split(/[^\w-]+/)
+  // the program may be computed (`echo pr merge 42 | xargs $G`)
+  const gh = words.includes('gh') || segments.some(s => !safeSegment(s, SAFE_PROGRAM) && s.some(w => w.includes('$')))
+  return gh && words.some((w, i) => /^(pr|issue)$/.test(w) && verb.test(words[i + 1] ?? ''))
 }
+
+// programs that run the text they are given
+const RUNNER = /^(\S*\/)?((ba|z|da|k)?sh|xargs|parallel|eval|source|\.)$/
 
 const GH_POSTS: Record<string, RegExp> = { pr: /^(comment|review|merge|edit|close|ready)$/, issue: /^(comment|edit|close|create)$/ }
 
