@@ -146,9 +146,12 @@ If the PR is too broken to fix in one pass — wrong approach, missing core ACs,
 
 ```bash
 SHA=<pushed sha>
-for i in $(seq 60); do IDS=$(gh run list --commit "$SHA" --json databaseId --jq '.[].databaseId'); [ -n "$IDS" ] && break; sleep 5; done
-[ -n "$IDS" ] || { echo "no run for $SHA"; exit 1; }
-echo "$IDS" | while read -r ID; do gh run watch "$ID" --interval 30 </dev/null >/dev/null 2>&1; done
+for i in $(seq 60); do [ "$(gh run list --commit "$SHA" --json databaseId --jq length)" -gt 0 ] && break; sleep 5; done
+sleep 15   # a second workflow can register after the first
+while ID=$(gh run list --commit "$SHA" --json databaseId,status --jq 'map(select(.status!="completed"))[0].databaseId // empty'); [ -n "$ID" ]; do
+  gh run watch "$ID" --interval 30 </dev/null >/dev/null 2>&1 || sleep 10
+done
+# an empty list: no run started
 gh run list --commit "$SHA" --json databaseId,workflowName,event,status,conclusion,headSha
 ```
 
