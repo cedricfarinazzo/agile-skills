@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { EMPTY_RETRO, loadRetro, retroDrain, retroEnd, retroStart, retroText } from '../../hooks/state/retro.ts'
 import { EMPTY, applyJira, applyPrs, linksOf } from '../../hooks/state/board.ts'

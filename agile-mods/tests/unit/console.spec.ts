@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { EMPTY, passCost, stampCosts, type Board } from '../../hooks/state/board.ts'
 import { alertRow, chartCells, chartGlyphs, consoleRows, fmtAgo, fmtDur, rasterCells, statusText, tabOf, type Ctx, type Row } from '../../hooks/state/console.ts'
@@ -6,7 +7,7 @@ import { keepRefusal, MAX_REFUSALS, ruleOf } from '../../hooks/state/guards.ts'
 const SHA = 'a'.repeat(40)
 const ctx = (over: Partial<Ctx> = {}): Ctx => ({ now: 600_000, usd: 4, refusals: [], allowed: 12, receipts: [], ...over })
 const plain = (rows: Row[]) =>
-  rows.map(r => (r.kind === 'line' ? r.segs.map(s => s.t).join('') : r.kind === 'tiles' ? r.tiles.map(t => `${t.label}:${t.value}:${t.sub}`).join('|') : r.kind === 'link' ? `${r.label} ${r.href}` : `chart ${r.chart.cols}x${r.chart.rows}`)).join('\n')
+  rows.map(r => (r.kind === 'line' ? r.segs.map(s => s.t).join('') : r.kind === 'tiles' ? r.tiles.map(t => `${t.label}:${t.value}:${t.sub}`).join('|') : r.kind === 'link' ? `${r.label} ${r.href}` : r.kind === 'allow' ? `allow ${r.n} ${r.label}` : `chart ${r.chart.cols}x${r.chart.rows}`)).join('\n')
 
 /** A drain in its second pass: three tickets, one parked, PR 42 looping at 3b, PR 40 merged. */
 function sample(over: Partial<Board> = {}): Board {
@@ -293,7 +294,7 @@ describe('alert row and status', () => {
 
 describe('pass costs', () => {
   test('stamps each boundary once, and a finished pass keeps its cost', () => {
-    const b = stampCosts({ ...EMPTY, passes: [{ start: 0, built: 0, merged: 0 }] }, 2)
+    const b = stampCosts({ ...EMPTY, passes: [{ start: 0 }] }, 2)
     expect(b.passes![0]).toMatchObject({ cost0: 2 })
     expect(stampCosts(b, 5)).toBe(b)
     const ended = stampCosts({ ...b, passes: [{ ...b.passes![0]!, end: 10 }] }, 5)
@@ -302,9 +303,9 @@ describe('pass costs', () => {
   })
 
   test('a running pass reads the live cost, an unstamped one has none', () => {
-    expect(passCost({ start: 0, built: 0, merged: 0, cost0: 1 }, 4)).toBe(3)
-    expect(passCost({ start: 0, built: 0, merged: 0 }, 4)).toBeUndefined()
-    expect(passCost({ start: 0, end: 5, built: 0, merged: 0, cost0: 1 }, 4)).toBeUndefined()
+    expect(passCost({ start: 0, cost0: 1 }, 4)).toBe(3)
+    expect(passCost({ start: 0 }, 4)).toBeUndefined()
+    expect(passCost({ start: 0, end: 5, cost0: 1 }, 4)).toBeUndefined()
   })
 })
 

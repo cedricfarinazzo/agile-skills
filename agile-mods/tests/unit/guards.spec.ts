@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { covers, END, howRead, parseReads, planChunks, readsOf, withReads, type Change } from '../../hooks/state/review.ts'
 import { configOf, limitsLine, modesLine, repoConfigOf, tightened } from '../../hooks/state/config.ts'

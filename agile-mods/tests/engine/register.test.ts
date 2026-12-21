@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 // Engine tests for hooks/register.tsx: the plugin loads in the engine itself (`claude plugin test`)
 // over the stubbed machine in world.ts.
 import { describe, expect, test } from 'claude-code/testing'

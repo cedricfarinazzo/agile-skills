@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { EMPTY, actionableOf, applyJira, markerTargets, nextPageOf, applyPrs, applyRuns, baseBranchOf, ciOf, costOf, cloudIdOf, jqlOf, judged, keysOf, laneRows, leftOf, loadBoard, movesOf, observeStart, parkedOf, pruned, pointsFieldOf, projectsOf, runsOf, sampled, stallsOf, stampCosts, withKeys, type Board } from '../../hooks/state/board.ts'
 

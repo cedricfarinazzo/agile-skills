@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { MAX_RECEIPTS, isContractAgent, keepReceipt, receiptIssues, receiptsText, type Receipt } from '../../hooks/state/receipts.ts'
 

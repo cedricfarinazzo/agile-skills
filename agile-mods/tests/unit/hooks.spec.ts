@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { allowancesNow, guardsAfter, guardsAllow, guardsBefore, guardsCheck, guardsConfigure, guardsReset, guardsStart } from '../../hooks/guards.ts'
 import { DEFAULTS, configOf } from '../../hooks/state/config.ts'
@@ -182,14 +183,14 @@ describe('merge guard', () => {
     expect(noHead.deny).toContain('pin the reviewed head')
     expect(noHead.offer).toBeUndefined()
     expect(refused.deny).toContain('A person can allow this once from /agile-board guards')
-    guardsAllow(host, refused.offer!, 1_000, 0)
+    guardsAllow(host, refused.offer!, 1_000)
     const passed = await guardsCheck(host, 'Bash', merge(), undefined)
     expect(passed.deny).toBeUndefined()
     expect(passed.notes[0]).toMatchObject({ kind: 'bypassed' })
     expect(allowancesNow()).toEqual([])
     expect((await guardsCheck(host, 'Bash', merge(), undefined)).deny).toContain('no review read')
     // a bypass waives the gates for that head, never the pin
-    guardsAllow(host, refused.offer!, 1_000, 0)
+    guardsAllow(host, refused.offer!, 1_000)
     expect((await guardsCheck(host, 'Bash', { command: 'gh pr merge 7 --squash' }, undefined)).deny).toContain('pin the reviewed head')
     // with the bypass off, the refusal offers none, and one granted before is not honoured
     guardsConfigure(configOf({ allowBypass: false }).config)
@@ -432,7 +433,7 @@ describe('fix-round cap', () => {
     await review(OTHER)
     const refused = await guardsCheck(gh(OTHER).host, 'Bash', push, 'f4')
     expect(refused.offer).toEqual({ rule: 'fix', pr: 7 })
-    guardsAllow(fakeHost().host, refused.offer!, 1_000, 0)
+    guardsAllow(fakeHost().host, refused.offer!, 1_000)
     const passed = await guardsCheck(gh(OTHER).host, 'Bash', push, 'f4')
     expect(passed.deny).toBeUndefined()
     expect(passed.notes[0]).toMatchObject({ kind: 'bypassed', rule: 'fix' })

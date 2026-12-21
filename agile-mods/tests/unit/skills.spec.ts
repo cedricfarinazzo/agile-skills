@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { Glob } from 'bun'
 import { guardsBefore, guardsReset, guardsStart } from '../../hooks/guards.ts'

@@ -295,10 +295,10 @@ export function addParts(parts: Parts, specs: Spec[]): Parts {
 
 /** Adds diff reads (shas resolved); the same object when nothing is new. */
 export function addDiffs(diffs: Diffs, list: DiffRead[]): Diffs {
-  let next = diffs
+  let next: Diffs = diffs
   for (const { from, to, paths } of list) {
     const known = next[to] ?? []
-    const covered = paths ?? '*'
+    const covered: string[] | '*' = paths ?? '*'
     if (known.some(d => d.from === from && (d.paths === '*' || (covered !== '*' && covered.every(p => (d.paths as string[]).includes(p)))))) continue
     const { [to]: _, ...rest } = next
     next = { ...rest, [to]: [...known, { from, paths: covered }].slice(-50) }
