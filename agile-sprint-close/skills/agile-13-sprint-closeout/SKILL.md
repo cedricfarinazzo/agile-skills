@@ -11,7 +11,7 @@ description: "Mandatory end-of-sprint epic gate, 3 lenses: engineer (smoke + int
 
 **Mandatory final step of every sprint** — after the last story merges to `main`, after `agile-12-tech-debt-sweep`, before `agile-15-retro`. The bug class it catches is *"all unit + integration tests pass and production is broken"*: every story-level AC met in isolation while the wired-together system carries a silent regression nobody exercised.
 
-Three lenses, each catching a class of failure invisible to the others. **A single Critical finding from any lens blocks closeout** — engineer-lens green is not enough.
+Three lenses, each catching a class of failure invisible to the others. A single Critical finding from any lens blocks closeout — engineer-lens green is not enough.
 
 1. **Engineer** — does the wired-together system actually work on a freshly rebuilt dev stack? (Phases 0–2, 5–6)
 2. **Architect / PM** — does the delivered code match the documented intent? (Phase 3)
@@ -19,7 +19,7 @@ Three lenses, each catching a class of failure invisible to the others. **A sing
 
 On Claude Code, Phases 3 and 4 are read-only and independent — run them concurrently, and alongside a stack rebuild already in progress; only Phases 5–6 need the stack to themselves.
 
-**This is the third and broadest review layer, by a different role than the per-PR reviews.** The author self-reviewed each change (`implement-review`) and an independent reviewer gated each PR (`merge-review-pr`) — both *per PR*. This pass asks whether the **whole sprint, wired together**, is aligned with the sprint/epic goal and the documented product and architecture intent. The per-PR reviews could not see system-level drift; do not assume they covered it.
+**This is the third and broadest review layer, by a different role than the per-PR reviews.** The author self-reviewed each change (`implement-review`) and an independent reviewer gated each PR (`merge-review-pr`) — both *per PR*. This pass asks whether the whole sprint, wired together, is aligned with the sprint/epic goal and the documented product and architecture intent. The per-PR reviews could not see system-level drift; do not assume they covered it.
 
 **Non-goals:** rubber-stamping tickets because their story-level ACs are ticked; trusting integration tests that bypass the broker; skipping the dev-stack smoke because CI was green; deferring to "the author probably had a reason".
 
@@ -27,7 +27,7 @@ On Claude Code, Phases 3 and 4 are read-only and independent — run them concur
 
 ## Configuration
 
-From the consumer repo's `CLAUDE.md/AGENTS.md`: **`cloudId`** (required); **`confluence-project-root`** — page id or title of the folder holding Vision Doc / PRD / Design Brief / ADR / Roadmap / Retrospectives / Closeouts (required for Phases 3 and 7); **`done-status-name`** — the project-local terminal state ("Done", "Terminé(e)", "Closed"); **lint / unit / integration commands**, called as opaque commands; **dev-stack bring-up commands**, typically `docker compose up -d --build --wait` plus migration.
+From the consumer repo's `CLAUDE.md/AGENTS.md`: `cloudId` (required); `confluence-project-root` — page id or title of the folder holding Vision Doc / PRD / Design Brief / ADR / Roadmap / Retrospectives / Closeouts (required for Phases 3 and 7); `done-status-name` — the project-local terminal state ("Done", "Terminé(e)", "Closed"); lint / unit / integration commands, called as opaque commands; dev-stack bring-up commands, typically `docker compose up -d --build --wait` plus migration.
 
 **Input:** epic key from args (else inferred from sprint context, or ask). Optional `--skip product` (Phase 3 — greenfield repo with no Confluence specs) and `--skip techlead` (Phase 4 — a mid-sprint sanity check only; a real closeout never skips it). Use sparingly; the default is all lenses.
 
@@ -37,27 +37,27 @@ From the consumer repo's `CLAUDE.md/AGENTS.md`: **`cloudId`** (required); **`con
 
 ## Phase 0 — Load epic spec
 
-Read the epic in full via `mcp__atlassian__getJiraIssue` — summary, description, scope, epic-level ACs, dependencies. The epic is the spec. Then `mcp__atlassian__searchJiraIssuesUsingJql` with `"Epic Link" = <EPIC> ORDER BY key ASC` and build a child table (key, status, type, summary). **Every child must be Done, or carry an explicit reason it is deferred** — any child in a non-terminal column blocks closeout.
+Read the epic in full via `mcp__atlassian__getJiraIssue` — summary, description, scope, epic-level ACs, dependencies. The epic is the spec. Then `mcp__atlassian__searchJiraIssuesUsingJql` with `"Epic Link" = <EPIC> ORDER BY key ASC` and build a child table (key, status, type, summary). Every child must be Done, or carry an explicit reason it is deferred — any child in a non-terminal column blocks closeout.
 
 Oversized JQL result → extract with `jq -r '.issues.nodes[] | "\(.key)\t\(.fields.status.name)\t\(.fields.issuetype.name)\t\(.fields.summary)"' <file>`.
 
 ## Phase 1 — Map epic ACs to code + tests
 
-Per epic-level AC, produce a matrix of the **code site(s)** (`file:line`), the **unit test(s)** exercising it at function level, and the **integration test(s)** exercising it against a real stack (DB, broker, gateway). An AC with no integration test — or only eager-execution / direct-call tests that bypass the broker — is a red flag: record it and design a Phase 6 smoke that exercises the missing path.
+Per epic-level AC, produce a matrix of the code site(s) (`file:line`), the unit test(s) exercising it at function level, and the integration test(s) exercising it against a real stack (DB, broker, gateway). An AC with no integration test — or only eager-execution / direct-call tests that bypass the broker — is a red flag: record it and design a Phase 6 smoke that exercises the missing path.
 
-Failure modes worth hunting specifically: **cross-service dispatch** (service A calls `send_task("service_b.task")` with nothing testing broker → queue → consumer, leaving the routing config untested — a `<service>.ping` round-trip is worth adding); **API field-name drift** (verify subgraph fields via real introspection *through the gateway*, not unit tests on the subgraph); **beat/cron wiring** (the scheduled task name must resolve in the worker include path — check via the scheduler's introspection or the live container log); **auth and admin gates** reachable from the gateway's forwarded-header path.
+Failure modes worth hunting specifically: cross-service dispatch (service A calls `send_task("service_b.task")` with nothing testing broker → queue → consumer, leaving the routing config untested — a `<service>.ping` round-trip is worth adding); API field-name drift (verify subgraph fields via real introspection *through the gateway*, not unit tests on the subgraph); beat/cron wiring (the scheduled task name must resolve in the worker include path — check via the scheduler's introspection or the live container log); auth and admin gates reachable from the gateway's forwarded-header path.
 
 **A data-driven AC needs evidence from data nobody seeded.** A fixture built to demonstrate a feature can differ from production in exactly the dimension that matters, so a green seeded path shows the code runs — not that it runs on real input. Confirm at least one unseeded record satisfies the AC before recording it as evidenced; where none exists yet, that absence *is* the AC's status, and the fixture does not stand in for it.
 
 ## Phase 2 — Static cross-checks
 
-Lint exits 0 across all source paths. The unit suite passes with coverage at or above the configured threshold. **Doc drift:** every new test file appears in the test-suite `CLAUDE.md/AGENTS.md` tree, coverage table, and run-command section; every new service or convention is reflected in the relevant `CLAUDE.md/AGENTS.md`. **Schedule sanity:** scheduled tasks reference names that resolve in worker modules, each with any required gate (market-hour, business-day).
+Lint exits 0 across all source paths. The unit suite passes with coverage at or above the configured threshold. Doc drift: every new test file appears in the test-suite `CLAUDE.md/AGENTS.md` tree, coverage table, and run-command section; every new service or convention is reflected in the relevant `CLAUDE.md/AGENTS.md`. Schedule sanity: scheduled tasks reference names that resolve in worker modules, each with any required gate (market-hour, business-day).
 
 ## Phase 3 — Architecture + Product alignment (Architect / PM lens)
 
 Wear the architect and PM hat, not the engineer hat: integration tests stay green while the system silently ships out-of-scope features, drops promised scope, or violates an ADR invariant.
 
-**3.1 — Load the spec corpus** from `confluence-project-root`: **Vision Doc** (principles, KPIs, hard constraints), **PRD** (scope, out-of-scope list, business goals), **Design Brief / Specs UI** (UI epics), **ADR** (decisions + invariants), **the Sprint page and its Iteration page** (sprint goal, scope, success criteria, iteration goal), the **Decision Log** entries the sprint cites, and any per-epic design doc linked from the ticket. **Read each in full, not in summary** — a drift catch requires knowing what the spec actually says, not your memory of it. A missing or stale doc is a Minor finding ("PRD has no out-of-scope list — cannot verify scope creep").
+**3.1 — Load the spec corpus** from `confluence-project-root`: Vision Doc (principles, KPIs, hard constraints), PRD (scope, out-of-scope list, business goals), Design Brief / Specs UI (UI epics), ADR (decisions + invariants), the Sprint page and its Iteration page (sprint goal, scope, success criteria, iteration goal), the Decision Log entries the sprint cites, and any per-epic design doc linked from the ticket. Read each in full, not in summary — a drift catch requires knowing what the spec actually says, not your memory of it. A missing or stale doc is a Minor finding ("PRD has no out-of-scope list — cannot verify scope creep").
 
 **3.2 — Build the alignment table:**
 
@@ -69,7 +69,7 @@ Wear the architect and PM hat, not the engineer hat: integration tests stay gree
 | PRD §Y | "Iteration goal: signal feed live" | not implemented | ❌ Drifted — scope dropped without doc update |
 | Sprint N page | "Committed = 28 pts" | delivered 32 pts | ⚠️ Minor — over-delivery, retro signal |
 
-**3.3 — Categorise.** **Critical drift** — code violates an ADR invariant, ships an out-of-scope feature without a doc update, or breaks a Vision Doc principle: blocks closeout; file a bug and fix or roll back. **Minor drift** — over/under delivery against the iteration goal, a stale spec doc, an intentional but undocumented design deviation: retro input, does not block.
+**3.3 — Categorise.** Critical drift — code violates an ADR invariant, ships an out-of-scope feature without a doc update, or breaks a Vision Doc principle: blocks closeout; file a bug and fix or roll back. Minor drift — over/under delivery against the iteration goal, a stale spec doc, an intentional but undocumented design deviation: retro input, does not block.
 
 **3.4 — Cross-epic consistency.** With multiple epics in one sprint, walk the surface they share (data model, API contract, auth boundary, UI navigation). Two epics each passing their own ACs while together breaking a shared invariant is the failure this step exists for.
 
@@ -77,21 +77,11 @@ Wear the architect and PM hat, not the engineer hat: integration tests stay gree
 
 Flag every issue you would flag if a stranger wrote this code.
 
-**4.1 — Scope the diff.** Find the sprint-start commit (`git rev-list -1 --first-parent --before="<sprint-start-date>" main`: the last commit before the sprint; the train squash-merges, so there are no merge commits to look for), then `git diff --name-only <sprint-start-sha>..HEAD`. **Read every changed file in full** — the diff hides surroundings, and bugs hide in surroundings.
+**4.1 — Scope the diff.** Find the sprint-start commit (`git rev-list -1 --first-parent --before="<sprint-start-date>" main`: the last commit before the sprint; the train squash-merges, so there are no merge commits to look for), then `git diff --name-only <sprint-start-sha>..HEAD`. Read every changed file in full — the diff hides surroundings, and bugs hide in surroundings.
 
-**4.2 — Lenses, all of them:**
-- **Correctness** — logic errors, edge cases, null handling, type contracts, model ↔ migration ↔ test consistency.
-- **Security** — input validation at boundaries, hardcoded secrets, SQL injection via interpolation, auth gate placement, header-trust assumptions.
-- **Architecture invariants** — every invariant from the root and sub `CLAUDE.md/AGENTS.md` (data scoping, naming, async patterns, federation rules, no cross-service imports, append-only tables).
-- **Naming + conventions** — case style per language, explicit constraint names, file/function naming.
-- **Test coverage depth, not count** — does each test actually exercise its claimed AC? Reasonable mock placement? Negative paths? Order-dependence risk (`sys.modules` substring cleanup, module-level state, env leaks across tests)? Hardcoded forward calendar dates that will rot?
-- **Documentation drift** — file annotations, coverage tables, run-command sections, stale AC text.
-- **DRY + readability** — copy-paste ≥3 lines worth extracting, magic numbers, contradicted comments, unused imports, misleading names, dead branches.
-- **Performance** — N+1 queries, unbounded queries with no `LIMIT`, missing indexes on hot paths, sync calls inside async resolvers, blocking I/O in the event loop.
-- **Operational** — structured logging present? Errors propagated explicitly (no silent `except: pass`)? Restart-safe (idempotent handlers, no lost in-flight state)? Observability for new code paths?
-- **Migrations** — `server_default` uses `text()` not `func.literal()`; drop order reverses create order; FK targets schema-qualified; hypertable created after its base table.
+**4.2 — Lenses:** correctness, security, architecture invariants (every one in the root and sub `CLAUDE.md/AGENTS.md`), naming and conventions, documentation drift, duplication and dead code, performance (N+1, unbounded queries, blocking I/O in async code), operations (logging, explicit errors, restart safety), and migrations. For tests, judge depth, not count: does each exercise its AC, cover negative paths, and run in any order?
 
-**4.3 — Severity, one per finding.** **Critical** — a runtime error, data corruption, security issue, autogenerate drift, or architecture-invariant breach; blocks closeout. **Minor** — misleading docs, a wrong port in a docstring, a missing run command, a stale AC description, worthwhile cleanup; files as cleanup tickets. **Nit** — style preference, not load-bearing; listed for the team to decide. **Nits are valid output here** — closeout is the exhaustive pass (merge-train review is deliberately two-tier). Don't promote nits to Minor to feel rigorous, or drop them to feel kind.
+**4.3 — Severity, one per finding.** Critical — a runtime error, data corruption, security issue, autogenerate drift, or architecture-invariant breach; blocks closeout. Minor — misleading docs, a wrong port in a docstring, a missing run command, a stale AC description, worthwhile cleanup; files as cleanup tickets. Nit — style preference, not load-bearing; listed for the team to decide. Nits are valid output here — closeout is the exhaustive pass (merge-train review is deliberately two-tier). Don't promote nits to Minor to feel rigorous, or drop them to feel kind.
 
 **4.4 — Output** a numbered, severity-grouped list, Critical first, each with `file:line` + a one-sentence root cause + a one-sentence fix:
 
@@ -110,13 +100,13 @@ Flag every issue you would flag if a stranger wrote this code.
 
 ## Phase 5 — Integration suite vs a fresh testing stack
 
-Tear the testing stack down **with volumes** (a stale DB schema is the most common silent-failure cause), rebuild it from scratch (`docker compose … up -d --build --wait` or the project's equivalent — cached images defeat the purpose), then run the full integration suite from the repo root with the standard env block. If a session-start fixture rebuilds the stack, do not skip it; the rebuild *is* the point. Every test must pass; record the runtime. A flake gets one retry, then a follow-up ticket.
+Tear the testing stack down with volumes (a stale DB schema is the most common silent-failure cause), rebuild it from scratch (`docker compose … up -d --build --wait` or the project's equivalent — cached images defeat the purpose), then run the full integration suite from the repo root with the standard env block. If a session-start fixture rebuilds the stack, do not skip it; the rebuild *is* the point. Every test must pass; record the runtime. A flake gets one retry, then a follow-up ticket.
 
 ## Phase 6 — Dev stack smoke test (the part that catches the silent bugs)
 
-1. **Start from empty volumes** — cached state from prior runs is the most common silent-failure cause. Run the smoke in a Compose project of its own (`docker compose -p closeout …`), so the developer's data stays. When fixed ports or container names rule that out, **ask before `docker compose down -v` on the dev stack**: name the volumes it deletes and offer a database dump first. No answer → smoke the stack as it stands and record `NOT RUN: empty-volume rebuild` in the report.
-2. **Rebuild from scratch** per the documented bring-up commands. **Rebuild the migration runner too, not just the app images.** A containerized migrate step run against a stale/cached runner applies whatever revisions were baked into that image — so a migration added this sprint silently no-ops, the runner reports success, and the freshly-built app then hits a schema missing the new objects. Force the runner to carry current code (`--build`), then **confirm the head actually advanced** by querying the migration-version table. Never trust a green migrate log alone.
-3. **Reach the stack via its documented DNS hostname, not `localhost`.** A `localhost:<port>` smoke bypasses Traefik routing, DNS resolution, and healthcheck propagation — exactly the layers most likely to be silently broken for every other operator on the LAN. If the repo's `CLAUDE.md/AGENTS.md` declares a `TRAEFIK_DOMAIN`, the smoke **must** use it:
+1. **Start from empty volumes** — cached state from prior runs is the most common silent-failure cause. Run the smoke in a Compose project of its own (`docker compose -p closeout …`), so the developer's data stays. When fixed ports or container names rule that out, ask before `docker compose down -v` on the dev stack: name the volumes it deletes and offer a database dump first. No answer → smoke the stack as it stands and record `NOT RUN: empty-volume rebuild` in the report.
+2. **Rebuild from scratch** per the documented bring-up commands. Rebuild the migration runner too, not just the app images. A containerized migrate step run against a stale/cached runner applies whatever revisions were baked into that image — so a migration added this sprint silently no-ops, the runner reports success, and the freshly-built app then hits a schema missing the new objects. Force the runner to carry current code (`--build`), then confirm the head actually advanced by querying the migration-version table. Never trust a green migrate log alone.
+3. **Reach the stack via its documented DNS hostname, not `localhost`.** A `localhost:<port>` smoke bypasses Traefik routing, DNS resolution, and healthcheck propagation — exactly the layers most likely to be silently broken for every other operator on the LAN. If the repo's `CLAUDE.md/AGENTS.md` declares a `TRAEFIK_DOMAIN`, the smoke must use it:
    ```bash
    curl -fsS http://<DOMAIN>/health
    curl -fsS http://api.<DOMAIN>/health
@@ -148,27 +138,27 @@ Tear the testing stack down **with volumes** (a stale DB schema is the most comm
 
 ## Phase 7 — Final closeout report
 
-Publish the report in the **`Closeouts` container**, a page or a Confluence folder (see the Confluence structure reference): a sibling of `Retrospectives`, never inside it, and never under the Roadmap or an `Iteration N` page, however much the sprint context points there. `agile-15-retro` reads the closeout, not the reverse.
+Publish the report in the `Closeouts` container, a page or a Confluence folder (see the Confluence structure reference): a sibling of `Retrospectives`, never inside it, and never under the Roadmap or an `Iteration N` page, however much the sprint context points there. `agile-15-retro` reads the closeout, not the reverse.
 
 **7.0 — Resolve the container by id.** Find `Closeouts` (or `Closeouts — <Project>`), page or Confluence folder, as a direct child of `confluence-project-root`. Missing → create it as a page (parent: project root; body: a short description plus an `## Index` table `Sprint | Period | Verdict | Report`). Its id is the only valid `parentId` for 7.1.
 
 **7.1 — Write the page** titled `Closeout <N> — Sprint <N> — <Project>`; a page with that title already exists → update it, never mint a second. Open the previous closeout in the container for tone and depth; the layout below wins wherever it differs. Pass the body in the format you wrote it: Markdown with `contentFormat: "markdown"`, HTML with `"html"` — Markdown sent as HTML renders as literal `|`, `**` and `#`.
 
-**Layout.** A header line (sprint, epics, period, last merge, report run date on `main` `<sha>`), then one **Verdict** line: ✅ GREEN / ✅ GREEN with open items / 🔴 BLOCKED, the `N Critical / M Minor / K Nit` counts, and any phase not run. Then these numbered `##` sections, in this order, **every one present**:
+**Layout.** A header line (sprint, epics, period, last merge, report run date on `main` `<sha>`), then one Verdict line: ✅ GREEN / ✅ GREEN with open items / 🔴 BLOCKED, the `N Critical / M Minor / K Nit` counts, and any phase not run. Then these numbered `##` sections, in this order, every one present:
 
 1. **Ticket roll-up** — every child of the epic, status, brief; committed vs delivered.
-2. **Epic AC verification** — `# | AC | Status | Evidence`. Every AC needs **three** pieces of evidence: a code site, test coverage, and a smoke-test observation. Missing one means the AC is not satisfied.
+2. **Epic AC verification** — `# | AC | Status | Evidence`. Every AC needs three pieces of evidence: a code site, test coverage, and a smoke-test observation. Missing one means the AC is not satisfied.
 3. **Product / Architecture alignment** — the Phase 3 table, Critical and Minor drifts in separate subsections.
 4. **Tech Lead findings** — Phase 4 grouped `### Critical` / `### Minor` / `### Nit`, counts at the top; each finding numbered, with `file:line` and its ticket key.
 5. **Test coverage** — unit N/N with coverage %, integration N/N against the fresh stack with runtime; link any coverage matrix (it lives in `Extras`, not here).
 6. **Dev-stack smoke + crash monitoring** — "workers + scheduler clean for X min", or the signature, time and outcome.
 7. **Critical bugs found + disposition** — `Finding | Severity | Ticket | Fix status`.
 8. **Merge-train link audit** — links the train could not create: `from | to | reason | disposition`, or `none failed`.
-9. **Recommended next steps** — whether to transition the epic to Done; tickets to file; retro notes, especially **test-coverage gaps**, **spec drift** (Phase 3) and **systemic code-quality patterns** worth a convention update (Phase 4).
+9. **Recommended next steps** — whether to transition the epic to Done; tickets to file; retro notes, especially test-coverage gaps, spec drift (Phase 3) and systemic code-quality patterns worth a convention update (Phase 4).
 
-A phase that did not run keeps its section with **NOT RUN** and the reason, never a silent omission and never a PASS. Tables for structured data, numbered lists for findings. Write for the person closing the sprint — what was checked, what was found, what is left; no process narration, tool logs, raw command output or chat preamble.
+A phase that did not run keeps its section with NOT RUN and the reason, never a silent omission and never a PASS. Tables for structured data, numbered lists for findings. Write for the person closing the sprint — what was checked, what was found, what is left; no process narration, tool logs, raw command output or chat preamble.
 
-**7.2 — Verify before reporting.** Read the page back as HTML with `mcp__atlassian__getConfluenceContent` (`detail: "full"`; older servers: `mcp__atlassian__getConfluencePage`, `contentFormat: "html"`) (a Markdown read shows `**` and `#` on a correct page too): its `parentId` is the folder id from 7.0 (otherwise move it: `moveConfluenceContent` through `mcp__atlassian__executeWrite`, on an older server `mcp__atlassian__updateConfluencePage` with `parentId`), the nine sections are `<h2>` headings in order, tables are `<table>` elements, and no text holds a literal `|---|`, `**` or a line starting with `#`. Fix and re-read until it passes. **7.3 — Append the index row** (`<Sprint> | <Period> | <Verdict> | <link>`) to the container's `## Index` when it is a page, matching the table's ordering, never replacing the table; a Confluence folder lists its children itself, so skip this. Return the page id + URL so the operator and `agile-15-retro` can link to it.
+**7.2 — Verify before reporting.** Read the page back as HTML with `mcp__atlassian__getConfluenceContent` (`detail: "full"`; older servers: `mcp__atlassian__getConfluencePage`, `contentFormat: "html"`) (a Markdown read shows `**` and `#` on a correct page too): its `parentId` is the folder id from 7.0 (otherwise move it: `moveConfluenceContent` through `mcp__atlassian__executeWrite`, on an older server `mcp__atlassian__updateConfluencePage` with `parentId`), the nine sections are `<h2>` headings in order, tables are `<table>` elements, and no text holds a literal `|---|`, `**` or a line starting with `#`. Fix and re-read until it passes. 7.3 — Append the index row (`<Sprint> | <Period> | <Verdict> | <link>`) to the container's `## Index` when it is a page, matching the table's ordering, never replacing the table; a Confluence folder lists its children itself, so skip this. Return the page id + URL so the operator and `agile-15-retro` can link to it.
 
 **The epic-level Done transition is not part of this skill** — closeout produces a recommendation, and the user transitions only after acknowledging the report.
 
@@ -178,7 +168,7 @@ A phase that did not run keeps its section with **NOT RUN** and the reason, neve
 
 Every phase discovers work its ticket did not plan for. Two decisions, in order, and neither of them is "leave it in a comment":
 
-**1. Does it belong to this ticket?** It does when the change is incomplete, incorrect or inconsistent without it: the ACs, tests and docs for what it changes, a missed call site, a defect or flake its own change exposes, cleanup beside code it edits. Do it here, even when the PR grows. **Filing a follow-up to avoid work is not an option**; "it is more work" and "it touches more files" are not reasons. Test: would a reviewer accept this ticket as done without it? If not, it is this ticket's work.
+**1. Does it belong to this ticket?** It does when the change is incomplete, incorrect or inconsistent without it: the ACs, tests and docs for what it changes, a missed call site, a defect or flake its own change exposes, cleanup beside code it edits. Do it here, even when the PR grows. Filing a follow-up to avoid work is not an option; "it is more work" and "it touches more files" are not reasons. Test: would a reviewer accept this ticket as done without it? If not, it is this ticket's work.
 
 **2. Otherwise file it.** Separate work (its own design decision or risk, a different area, independent value) gets a ticket. One ticket per separate piece; never split this ticket's own remainder into several small ones. Write it ready to build, with at least two falsifiable acceptance criteria and a Definition of Done: `implement-validate` sends a ticket without them back as Needs Info.
 

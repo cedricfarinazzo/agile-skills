@@ -22,11 +22,11 @@ Report the state before doing anything — an eligible table (`Story | Summary |
 
 ## Step 2 — Interview for sprint parameters
 
-Collect in one message: **team velocity** (historical average, or an estimate range for a first sprint); **sprint duration**; **sprint goal** — one specific, testable sentence, not "make progress on auth" but "users can register, log in, and reset their password"; **capacity adjustments** (absences, holidays, part-time contributors); **priority constraints** (Stories that must be in regardless of points); **carry-over** from the previous sprint.
+Collect in one message: team velocity (historical average, or an estimate range for a first sprint); sprint duration; sprint goal — one specific, testable sentence, not "make progress on auth" but "users can register, log in, and reset their password"; capacity adjustments (absences, holidays, part-time contributors); priority constraints (Stories that must be in regardless of points); carry-over from the previous sprint.
 
 Read the `Working Agreements` page's planning rules (capacity bands, sprint shape, rules in force) before proposing, and apply them; cite each one you apply.
 
-**Ask** when velocity is unknown (never guess capacity), when no sprint goal is stated (a sprint without one is a task list), or when the sprint starts near a holiday and no adjustment was mentioned. **Infer and flag** a sprint duration consistent with previous sprints, a dependency order clear from Jira, or a velocity derivable from the last sprint's completed points ("Based on last sprint's [N] points, I'm using [N] as the baseline — adjust if capacity changed"). **Never infer silently** — state each assumption in the same message as the questions:
+**Ask** when velocity is unknown (never guess capacity), when no sprint goal is stated (a sprint without one is a task list), or when the sprint starts near a holiday and no adjustment was mentioned. Infer and flag a sprint duration consistent with previous sprints, a dependency order clear from Jira, or a velocity derivable from the last sprint's completed points ("Based on last sprint's [N] points, I'm using [N] as the baseline — adjust if capacity changed"). Never infer silently — state each assumption in the same message as the questions:
 
 ```
 Before I propose the sprint composition:
@@ -49,15 +49,15 @@ Wait for answers before proposing.
 5. **Reserve a 10–15% buffer** for unplanned work and bug fixes; never plan to 100%.
 6. **List what did not fit** as next-sprint candidates with their points.
 
-Present it as the sprint header (number, dates, goal, and the capacity arithmetic `[velocity per sprint] − [absences] − [buffer]`), the backlog table (`# | Story | Summary | Epic | Points | Depends on`) with the total against capacity, the reserved buffer, and the did-not-fit table with a reason per row. Then ask whether to swap anything in or out, and **wait for confirmation before touching Jira**.
+Present it as the sprint header (number, dates, goal, and the capacity arithmetic `[velocity per sprint] − [absences] − [buffer]`), the backlog table (`# | Story | Summary | Epic | Points | Depends on`) with the total against capacity, the reserved buffer, and the did-not-fit table with a reason per row. Then ask whether to swap anything in or out, and wait for confirmation before touching Jira.
 
 ## Step 4 — Create or populate the sprint
 
 **If no sprint exists**, create one: name `Sprint [N] — [Project Name]`, the confirmed start date, end = start + duration, and the goal as written.
 
-> **No create-sprint tool? Use the manual fallback — do not stall.** Many Jira integrations (including the standard Atlassian MCP) expose only issue-level operations, with no create/start-sprint tool. Ask the operator to create and start the board's sprint manually with the name/dates/goal above. Then read the sprint id from **any one issue already moved into it** (the Sprint custom field returns `{id, name, state, boardId}`) and assign the remaining Stories by writing that id to each Story's Sprint field via `mcp__atlassian__editJiraIssue` — an integer id, not an array. Starting the sprint stays the operator's click; the agent only populates it.
+> **No create-sprint tool? Use the manual fallback — do not stall.** Many Jira integrations (including the standard Atlassian MCP) expose only issue-level operations, with no create/start-sprint tool. Ask the operator to create and start the board's sprint manually with the name/dates/goal above. Then read the sprint id from any one issue already moved into it (the Sprint custom field returns `{id, name, state, boardId}`) and assign the remaining Stories by writing that id to each Story's Sprint field via `mcp__atlassian__editJiraIssue` — an integer id, not an array. Starting the sprint stays the operator's click; the agent only populates it.
 
-**Move Stories in** in the proposed priority order, ranking blocking Stories first. **Do not change Story status** — they stay `To Do` until a dev agent picks them up.
+**Move Stories in** in the proposed priority order, ranking blocking Stories first. Do not change Story status — they stay `To Do` until a dev agent picks them up.
 
 **Update Confluence in three places**, from the templates in `${CLAUDE_PLUGIN_ROOT}/skills/agile-5-roadmap/references/page-templates.md`:
 
@@ -67,10 +67,10 @@ Present it as the sprint header (number, dates, goal, and the capacity arithmeti
 
 Working Agreements rules are cited in the proposal, never copied onto the Sprint page. Add one `## Change history` row on each page written.
 
-**Refresh the roadmap artifact.** Load the **`artifact-design`** skill first (required before writing the page), and `dataviz` before any chart code. Then read the Roadmap page's `📊 Live roadmap:` line — skill 5 owns the page's format and content rules:
+**Refresh the roadmap artifact.** Load the `artifact-design` skill first (required before writing the page), and `dataviz` before any chart code. Then read the Roadmap page's `📊 Live roadmap:` line — skill 5 owns the page's format and content rules:
 
 - **URL present** → regenerate from the updated Confluence content and republish with the Artifact tool passing that `url:`, keeping the stable `🗺️` favicon, so it updates in place and the existing link keeps working.
-- **No URL** (a Roadmap that predates the artifact, or an earlier skipped publish) → **publish new and write the returned URL back onto the Roadmap page in this same run.** Do not skip: an index that has been updated while its published view does not exist is exactly the lag this step prevents.
+- **No URL** (a Roadmap that predates the artifact, or an earlier skipped publish) → publish new and write the returned URL back onto the Roadmap page in this same run. Do not skip: an index that has been updated while its published view does not exist is exactly the lag this step prevents.
 - **No Artifact tool available** → skip, and say so under `⚠️ Still needed`. Confluence is the source of truth either way.
 
 ## Step 5 — Resume logic

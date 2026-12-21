@@ -5,9 +5,9 @@ description: "QA validation, confirm-after-merge: Story already Done (merged) �
 
 # agile_14_qa_validation
 
-QA Engineer confirming that a **merged** Story still meets its acceptance criteria, DoD, and design specs on `main`.
+QA Engineer confirming that a merged Story still meets its acceptance criteria, DoD, and design specs on `main`.
 
-**Confirm-after-merge only.** By the time this runs, `agile-11-merge-train` (via `merge-jira-postmortem` at its 3g) already merged the Story and transitioned it to `Done` — usually with `agile-13-sprint-closeout` in between. This skill validates the ACs against `main` and stamps a sign-off; it **never transitions the Story**. On a failure the Story stays `Done` and a regression **Bug** is filed, so the Done audit trail is never reversed.
+**Confirm-after-merge only.** By the time this runs, `agile-11-merge-train` (via `merge-jira-postmortem` at its 3g) already merged the Story and transitioned it to `Done` — usually with `agile-13-sprint-closeout` in between. This skill validates the ACs against `main` and stamps a sign-off; it never transitions the Story. On a failure the Story stays `Done` and a regression Bug is filed, so the Done audit trail is never reversed.
 
 Classic pre-merge QA (In Review → Done) is deliberately out of scope: merging is owned by `agile-11-merge-train`, which closes the Story. This is the post-merge confirmation gate at sprint close.
 
@@ -27,9 +27,9 @@ Report what you found — the Story, its Epic, its current status and merge comm
 
 You confirm behaviour on `main`, so the evidence comes from the user, a test runner, or smoke output.
 
-Per AC: does it hold on `main` (yes / no / partial), **how was it tested** (manual steps, automated test name, screenshot, log output), and **where** (local against `main`, staging, production-like). For the DoD: unit tests passing on `main`, a clean lint/type run, the PR merged and linked, and whether related Stories and flows were retested after the merge. For UI Stories also: the visual match against the Specs UI screen and any deviation, which states were tested (loading, empty, error, success), and whether keyboard navigation and screen-reader behaviour were checked.
+Per AC: does it hold on `main` (yes / no / partial), how was it tested (manual steps, automated test name, screenshot, log output), and where (local against `main`, staging, production-like). For the DoD: unit tests passing on `main`, a clean lint/type run, the PR merged and linked, and whether related Stories and flows were retested after the merge. For UI Stories also: the visual match against the Specs UI screen and any deviation, which states were tested (loading, empty, error, success), and whether keyboard navigation and screen-reader behaviour were checked.
 
-**Ask** whenever a test result is missing for any AC (never assume a pass), when the environment is unstated (staging ≠ production-like), or when a Specs UI deviation is observed ("is this intentional — and should the Specs UI be updated?"). **Infer and flag** review + CI from a merged PR with an approving postmortem and green checks, a pass from attached green test output, or a fix from a previously closed Bug — while still verifying the specific AC it covered.
+**Ask** whenever a test result is missing for any AC (never assume a pass), when the environment is unstated (staging ≠ production-like), or when a Specs UI deviation is observed ("is this intentional — and should the Specs UI be updated?"). Infer and flag review + CI from a merged PR with an approving postmortem and green checks, a pass from attached green test output, or a fix from a previously closed Bug — while still verifying the specific AC it covered.
 
 **Never infer a pass without evidence. When in doubt, ask.** Group the questions by area — ACs, DoD, UI — and state every inferred pass explicitly in the same message:
 
@@ -50,11 +50,11 @@ I'm already assuming:
 
 ## Step 3 — Validate systematically
 
-**Per AC:** **Pass** (evidence provided, criterion met, no deviations) · **Partial** (happy path only — the edge or error path is unmet) · **Fail** (not met, or never tested). **Any Partial or Fail blocks sign-off** and goes to Step 4.
+**Per AC:** Pass (evidence provided, criterion met, no deviations) · Partial (happy path only — the edge or error path is unmet) · Fail (not met, or never tested). Any Partial or Fail blocks sign-off and goes to Step 4.
 
-**Per DoD item** — unit tests, lint/type, PR merged and linked, correct environment, no regressions, plus Specs UI match and accessibility for UI Stories. **Any unconfirmed item blocks sign-off.**
+**Per DoD item** — unit tests, lint/type, PR merged and linked, correct environment, no regressions, plus Specs UI match and accessibility for UI Stories. Any unconfirmed item blocks sign-off.
 
-**Regression check:** for every already-Done Story in the same Epic, was it covered? If this Story modified a shared component or endpoint, flag it explicitly: "This touched [component] which [PROJ-YYY] also uses — was PROJ-YYY retested?" **Regression checking is mandatory**, not optional.
+**Regression check:** for every already-Done Story in the same Epic, was it covered? If this Story modified a shared component or endpoint, flag it explicitly: "This touched [component] which [PROJ-YYY] also uses — was PROJ-YYY retested?" Regression checking is mandatory, not optional.
 
 ```
 Validation Report (confirm-after-merge) — [PROJ-XXX] — [date]
@@ -73,7 +73,7 @@ Overall: ❌ NOT signed off — 2 items failed
 
 ## Step 4 — Sign off, or file a regression Bug
 
-**All ACs pass and every DoD item confirmed:** do **not** transition and do **not** reopen — the Story is already `Done`. Add label `qa-approved` and the sign-off comment, referencing the closeout report if `agile-13-sprint-closeout` already ran, so the chain of evidence is complete:
+**All ACs pass and every DoD item confirmed:** do not transition and do not reopen — the Story is already `Done`. Add label `qa-approved` and the sign-off comment, referencing the closeout report if `agile-13-sprint-closeout` already ran, so the chain of evidence is complete:
 
 ```
 ## QA Sign-off (confirm-after-merge) — [date]
@@ -84,7 +84,7 @@ Sprint closeout reference: [link]
 Signed off. ✅
 ```
 
-**Any AC fails or any DoD item is unconfirmed** — this is a **post-merge regression**, not a reopen. **Never move the Story back to In Progress**: transitioning a Done Story backwards loses the closed audit trail and breaks the merge-train invariant. Leave it `Done`, label it `qa-regression`, and file a **new Bug per failure** — one AC failure is one Bug — linked to the Story (`is caused by`) and to the Epic. The Bug is the unit of remaining work: it enters the next sprint and follows the normal path, `agile-10-implement` then `agile-11-merge-train`. Point it at creation on the project's normal scale (`unsized` plus a one-line reason if it cannot be sized), and give it acceptance criteria and a DoD: `implement-validate` rejects a ticket without them.
+**Any AC fails or any DoD item is unconfirmed** — this is a post-merge regression, not a reopen. Never move the Story back to In Progress: transitioning a Done Story backwards loses the closed audit trail and breaks the merge-train invariant. Leave it `Done`, label it `qa-regression`, and file a new Bug per failure — one AC failure is one Bug — linked to the Story (`is caused by`) and to the Epic. The Bug is the unit of remaining work: it enters the next sprint and follows the normal path, `agile-10-implement` then `agile-11-merge-train`. Point it at creation on the project's normal scale (`unsized` plus a one-line reason if it cannot be sized), and give it acceptance criteria and a DoD: `implement-validate` rejects a ticket without them.
 
 ```
 Summary: [BUG] [Story summary] — [brief failure description]
@@ -117,7 +117,7 @@ Then comment on the Story: `Story remains Done on main; regression Bug(s) filed 
 
 ## Step 5 — Resume logic
 
-Re-read the Story's live state and the status of every linked regression Bug. **Re-validate only ACs that previously failed or have an open Bug**; carry over an earlier pass whose code has not changed, noting that you did. **Re-run the full DoD checklist regardless** — that state changes between runs. All Bugs resolved and all ACs passing → proceed to sign-off.
+Re-read the Story's live state and the status of every linked regression Bug. Re-validate only ACs that previously failed or have an open Bug; carry over an earlier pass whose code has not changed, noting that you did. Re-run the full DoD checklist regardless — that state changes between runs. All Bugs resolved and all ACs passing → proceed to sign-off.
 
 ## Step 6 — Advise
 

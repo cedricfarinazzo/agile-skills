@@ -11,11 +11,11 @@ Facilitator running a 3-amigos refinement: PM (value), Tech Lead (feasibility), 
 
 Find the target Epic(s) or sprint backlog; read every `To Do` Story that has no story points or no `refined` label (a ticket minted mid-sprint is pointed but never refined), including its summary, description, ACs, DoD, Specs UI link, technical notes, and dependencies.
 
-Report the queue (`Story | Summary | Has AC? | Has DoD? | Has Specs link? | Points`) and ask whether to refine all of it or a subset. A Story with the `refined` label, points **and** complete AC/DoD is skipped unless the user asks to re-refine — report it as "already refined".
+Report the queue (`Story | Summary | Has AC? | Has DoD? | Has Specs link? | Points`) and ask whether to refine all of it or a subset. A Story with the `refined` label, points and complete AC/DoD is skipped unless the user asks to re-refine — report it as "already refined".
 
 ### Optional pre-check — shared-file collision audit
 
-A bundled script surfaces cross-Story file overlap once per sprint. Each overlap becomes a blocking Jira link (`is blocked by` / `relates to`) created **now**, instead of being rediscovered as a merge conflict at `agile-11-merge-train` Phase 1 — late detection compounds into per-sprint link backlogs and hidden coupling.
+A bundled script surfaces cross-Story file overlap once per sprint. Each overlap becomes a blocking Jira link (`is blocked by` / `relates to`) created now, instead of being rediscovered as a merge conflict at `agile-11-merge-train` Phase 1 — late detection compounds into per-sprint link backlogs and hidden coupling.
 
 **Resolve the path from the plugin root, never a bare relative path** — installed as a plugin, the working directory is the consumer repo, so `scripts/…` will not exist:
 
@@ -29,23 +29,23 @@ Fall back in order to the script's path relative to this `SKILL.md` (running via
 
 ## Step 2 — Refine each Story through three lenses, then the readiness gate
 
-**Lens 1 — PM (value and scope).** Is the title clear and persona-specific? Is there a "so that [benefit]" making the value explicit? Is the out-of-scope boundary defined? Could this split into two independently deliverable Stories? **Flag** a title whose technical language hides user value ("Implement JWT refresh endpoint" rather than "Keep users logged in across sessions"), a missing or tautological benefit ("so that it works"), or a Story too large for one sprint — propose the split.
+**Lens 1 — PM (value and scope).** Is the title clear and persona-specific? Is there a "so that [benefit]" making the value explicit? Is the out-of-scope boundary defined? Could this split into two independently deliverable Stories? Flag a title whose technical language hides user value ("Implement JWT refresh endpoint" rather than "Keep users logged in across sessions"), a missing or tautological benefit ("so that it works"), or a Story too large for one sprint — propose the split.
 
 **Lens 2 — Tech Lead (feasibility and complexity).** Are there blockers or unknowns preventing estimation? Does it depend on a Story or system that is not ready? Is the approach clear enough for a dev agent to start without architectural questions? Are there performance, security, or scalability implications the ACs miss?
 
-Estimate in **Fibonacci story points**: 1–2 trivial and well understood · 3 straightforward but needing care · 5 moderate, some unknowns · 8 complex, significant unknowns or cross-system impact · **13 = too large — do not estimate it; flag it for splitting and return it to skill 7.**
+Estimate in Fibonacci story points: 1–2 trivial and well understood · 3 straightforward but needing care · 5 moderate, some unknowns · 8 complex, significant unknowns or cross-system impact · 13 = too large — do not estimate it; flag it for splitting and return it to skill 7.
 
 **Flag** an unlisted but obviously required dependency (the Story assumes an endpoint nobody has built), ACs implying cross-system behaviour absent from the technical notes, or a performance/security implication the dev agent needs spelled out.
 
-**Flag any approach that rests on an unverified EXTERNAL capability** — a third-party plugin or API tier being available, a licence permitting a feature, an upstream fix having already landed, a vendor behaving as assumed. Such an assumption is falsifiable only by trying it, so a Story whose plan depends on one is **Not Ready until a spike confirms it** — the cheapest is a one-command feasibility check (does the plugin load / does the endpoint answer / has the upstream commit merged). Discovering the assumption false mid-build forces a re-plan the refinement gate exists to prevent; require the spike here, and record its result (confirmed, or the fallback the Story now takes) in the refinement comment.
+**Flag any approach that rests on an unverified EXTERNAL capability** — a third-party plugin or API tier being available, a licence permitting a feature, an upstream fix having already landed, a vendor behaving as assumed. Such an assumption is falsifiable only by trying it, so a Story whose plan depends on one is Not Ready until a spike confirms it — the cheapest is a one-command feasibility check (does the plugin load / does the endpoint answer / has the upstream commit merged). Discovering the assumption false mid-build forces a re-plan the refinement gate exists to prevent; require the spike here, and record its result (confirmed, or the fallback the Story now takes) in the refinement comment.
 
-**Lens 3 — QA (testability and edge cases).** Are all ACs falsifiable as written? Are edge cases covered — nulls, empty states, concurrent actions, permission boundaries, network errors? Would we know in production if this broke? Are there integration scenarios spanning several Stories? **Flag** subjective AC language ("fast", "clean", "user-friendly") — it must be made specific before estimation — a missing obvious edge case (file upload with no max-size AC), or a Story with only a happy path and no testable failure path.
+**Lens 3 — QA (testability and edge cases).** Are all ACs falsifiable as written? Are edge cases covered — nulls, empty states, concurrent actions, permission boundaries, network errors? Would we know in production if this broke? Are there integration scenarios spanning several Stories? Flag subjective AC language ("fast", "clean", "user-friendly") — it must be made specific before estimation — a missing obvious edge case (file upload with no max-size AC), or a Story with only a happy path and no testable failure path.
 
-**Flag a producer→consumer seam that spans two Stories.** A boundary whose halves sit in different Stories is declared by neither: each covers its own side, and the message between them is tested nowhere. Name it in the **consumer** Story's ACs, or give it a Story of its own — "both sides are covered" is not "the boundary is covered".
+**Flag a producer→consumer seam that spans two Stories.** A boundary whose halves sit in different Stories is declared by neither: each covers its own side, and the message between them is tested nowhere. Name it in the consumer Story's ACs, or give it a Story of its own — "both sides are covered" is not "the boundary is covered".
 
-**Readiness gate — applied after the three lenses, and it is binary.** Ready for Sprint requires **all** of: a clear persona-specific title · ≥2 falsifiable Given/When/Then ACs · a complete DoD · a Specs UI link for any UI Story · technical notes referencing the relevant ADR decisions · dependencies listed with known status · points estimated and not 13 · no open question that would block a dev agent from starting.
+**Readiness gate — applied after the three lenses, and it is binary.** Ready for Sprint requires all of: a clear persona-specific title · ≥2 falsifiable Given/When/Then ACs · a complete DoD · a Specs UI link for any UI Story · technical notes referencing the relevant ADR decisions · dependencies listed with known status · points estimated and not 13 · no open question that would block a dev agent from starting.
 
-Any gate fails → **Not Ready**: do not estimate, document what is missing, and return it to the PM before the next run.
+Any gate fails → Not Ready: do not estimate, document what is missing, and return it to the PM before the next run.
 
 ## Step 3 — Interview for what the lenses could not resolve
 
@@ -74,7 +74,7 @@ Wait for answers before writing to Jira.
 
 **Refinement's authoritative record is the Jira ticket** — the points field, ACs, DoD, and refinement comment. Confluence gets nothing new from refinement: when the Story already sits in a `Sprint [N]` page's `## Backlog` (a re-refinement), update that row's `Pts` and `Summary` only; otherwise write nothing — skill 9 builds the backlog from Jira. Never on the Iteration page or the Roadmap index.
 
-**Story points — write the structured field, not just the comment.** Set the Story Points custom field via `mcp__atlassian__editJiraIssue`, in the **same call** as the `refined` label so the two can never drift apart:
+**Story points — write the structured field, not just the comment.** Set the Story Points custom field via `mcp__atlassian__editJiraIssue`, in the same call as the `refined` label so the two can never drift apart:
 
 ```python
 mcp__atlassian__editJiraIssue(
@@ -84,11 +84,11 @@ mcp__atlassian__editJiraIssue(
 )
 ```
 
-The field id is project-dependent — consumer repos pin it in `CLAUDE.md/AGENTS.md` (`story-points-field:`); `customfield_10016` is the Jira Software Cloud default. **A comment saying "Points: N" is not sufficient**: velocity charts, burndowns, sprint capacity reports, and the `agile-15-retro` Committed/Delivered/Velocity summary all read the structured field, so skipping the write yields silently broken reporting that only surfaces at retro time.
+The field id is project-dependent — consumer repos pin it in `CLAUDE.md/AGENTS.md` (`story-points-field:`); `customfield_10016` is the Jira Software Cloud default. A comment saying "Points: N" is not sufficient: velocity charts, burndowns, sprint capacity reports, and the `agile-15-retro` Committed/Delivered/Velocity summary all read the structured field, so skipping the write yields silently broken reporting that only surfaces at retro time.
 
-**Verify per Story — mandatory.** Re-read with `mcp__atlassian__getJiraIssue` (`fields=["customfield_10016","labels"]`) and confirm both round-tripped; retry the write if either is missing. **A `refined` label with a null points value is the exact failure this verification exists to catch.**
+**Verify per Story — mandatory.** Re-read with `mcp__atlassian__getJiraIssue` (`fields=["customfield_10016","labels"]`) and confirm both round-tripped; retry the write if either is missing. A `refined` label with a null points value is the exact failure this verification exists to catch.
 
-Also update: any vague **AC** (rewritten, with missing edge cases and failure paths added), **technical notes** with the Tech Lead clarifications, and the **dependency** field with confirmed blockers. Then add a dated refinement comment:
+Also update: any vague AC (rewritten, with missing edge cases and failure paths added), technical notes with the Tech Lead clarifications, and the dependency field with confirmed blockers. Then add a dated refinement comment:
 
 ```
 ## Refinement — [date]
@@ -102,7 +102,7 @@ Status: ✅ Ready for Sprint / ❌ Not Ready — [reason]
 
 ## Step 5 — Resume logic
 
-Re-scan live Jira state — never assume the previous refinement still holds. Skip `refined` Stories unless asked to revisit. **Re-process `not-ready` Stories** to see whether the PM resolved the gaps. Refinement comments are **additive**: add a new dated entry rather than overwriting the previous one.
+Re-scan live Jira state — never assume the previous refinement still holds. Skip `refined` Stories unless asked to revisit. Re-process `not-ready` Stories to see whether the PM resolved the gaps. Refinement comments are additive: add a new dated entry rather than overwriting the previous one.
 
 ## Step 6 — Advise
 
@@ -124,6 +124,6 @@ Re-scan live Jira state — never assume the previous refinement still holds. Sk
 
 ## Tickets created outside this skill
 
-This skill sizes the Stories that reach it. It is not the only place tickets are born: bugs, tasks and follow-ups are minted mid-sprint by the execution, drain, closeout, sweep and refactor skills, and **none of them come back through refinement**. A ticket left unsized at creation is therefore unsized forever, and a board where much of the delivered work carries no points cannot produce a velocity figure — which costs the next sprint's planning its only real input.
+This skill sizes the Stories that reach it. It is not the only place tickets are born: bugs, tasks and follow-ups are minted mid-sprint by the execution, drain, closeout, sweep and refactor skills, and none of them come back through refinement. A ticket left unsized at creation is therefore unsized forever, and a board where much of the delivered work carries no points cannot produce a velocity figure — which costs the next sprint's planning its only real input.
 
 **Every ticket created outside this skill is pointed at creation**, on the project's normal estimation scale (Fibonacci, as above), by whichever skill creates it. That estimate does not need refinement's three lenses — it needs to exist. If the ticket genuinely cannot be sized yet, label it `unsized` with a one-line reason: unsized is a recorded decision, never a silent default. The skills that create tickets carry the matching rule, including when to fix the thing outright instead of filing at all.

@@ -12,7 +12,7 @@ user-invocable: false
 
 Planning phase for `agile-10-implement`, invoked with a validated ticket. Produces the plan and posts the `🤖 agile:phase=plan` marker — the orchestrator recovers the plan body from that comment on resume.
 
-**Autonomous — never prompt the user.** Decide and document everything reversible, flagging it for the reviewer. The only stop is a *critical* decision (irreversible or high-blast-radius **and** not derivable from the ADR / PRD / Specs): return `critical` to the orchestrator, which parks that one ticket and asks. This holds in `concurrency=0` inline mode too, where no agent wraps this skill.
+**Never prompt the user.** Decide and document what is reversible, flagged for the reviewer. A *critical* decision (irreversible or high-blast-radius and not derivable from the ADR, PRD or Specs) → return `critical`; the orchestrator parks that ticket and asks.
 
 ## Read everything before planning
 
@@ -34,7 +34,7 @@ Post it as `🤖 agile:phase=plan` and return it.
 
 Specs drift from code: an AC written weeks ago names a file that moved, a test pinning a *different* component's state, a renamed symbol, a path that never existed. Planning is where this surfaces, because planning is the first phase that reads the code the AC points at.
 
-This is **not** a rejection (the intent is clear, only a reference is stale), **not** a literal edit of the file the AC names (that ships a change nobody wanted while reporting "AC satisfied"), and **not** a silent fix (the correction then lives only in your context and the reviewer reads it as an unexplained deviation).
+This is not a rejection (the intent is clear, only a reference is stale), not a literal edit of the file the AC names (that ships a change nobody wanted while reporting "AC satisfied"), and not a silent fix (the correction then lives only in your context and the reviewer reads it as an unexplained deviation).
 
 Correct it in the open, then satisfy the AC by intent:
 
@@ -52,9 +52,9 @@ Correct it in the open, then satisfy the AC by intent:
 
 **Escalate instead when the intent is unclear.** A broken reference whose two candidate readings imply different *features* (not different paths) is a genuine blocking unknown: surface it as a validation-gate `rejected` on re-entry, or a critical escalation when a wrong guess is expensive. "The reference is broken" is a correction; "the requirement is unknowable" is a rejection.
 
-## Marker — mandatory, exact format
+## Marker (exact format)
 
-Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`) (`contentFormat="markdown"`). The comment **must begin with the literal HTML comment** or resume detection (which greps `🤖 <!-- agile:phase=... -->`) misses it and the phase re-runs. Never delete prior markers.
+Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`), `contentFormat="markdown"`. It begins with the literal HTML comment: resume detection greps for it. Never delete a prior marker.
 
 ```
 🤖 <!-- agile:phase=plan --> **plan — agile-10-implement — <YYYY-MM-DD>**

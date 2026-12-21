@@ -143,7 +143,7 @@ Register on the Decision Log page, one row per decision, newest last:
 | ID | Alias | Date | By | Title | Status | Scope | Supersedes / Amends | ADR § | Entry |
 ```
 
-- **ID** `D###`, continuous across the project, never reused. **Alias** keeps a legacy id (`⑲`, `㊹a`) when one existed.
+- **ID** `D###`, continuous across the project, never reused. Alias keeps a legacy id (`⑲`, `㊹a`) when one existed.
 - **Status** `active` / `amended by D###` / `superseded by D###`. An amendment is a new entry that points at the one it amends; the old entry's text is never edited, only its Status cell.
 - **Scope** the iteration and sprint it governs (`It2 / S37`), or `project`.
 - **Entry** links the `## D###` section on its range page.

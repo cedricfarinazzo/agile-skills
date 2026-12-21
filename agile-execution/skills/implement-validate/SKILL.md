@@ -21,7 +21,7 @@ Establish which repo you are in (`git remote get-url origin` + the consumer `CLA
 
 ## Readiness — a per-criterion breakdown, not a bare number
 
-Mark each of the 7 criteria (skill 8's readiness gate) `met`, `not met` or `N/A`, **quoting the ticket text that decides it**, so the judgement is checkable rather than asserted. `N/A` counts as met. A bare "6/7 → pass" is treated as **not-run** and re-dispatched.
+Mark each of the 7 criteria (skill 8's readiness gate) `met`, `not met` or `N/A`, quoting the ticket text that decides it, so the judgement is checkable rather than asserted. `N/A` counts as met. A bare "6/7 → pass" is treated as not-run and re-dispatched.
 
 1. **Persona summary** — a clear "As a … I want … so that …"; N/A for a Bug or a technical task.
 2. **≥2 falsifiable Given/When/Then ACs** — quoted; falsifiable means a test could fail it.
@@ -40,24 +40,24 @@ Mark each of the 7 criteria (skill 8's readiness gate) `met`, `not met` or `N/A`
 Transition ids are per-project and unstable; never assume `21`/`31`/etc.
 
 1. `mcp__atlassian__getTransitionsForJiraIssue` for the ticket. Not on this server → `mcp__atlassian__transitionJiraIssue` with `targetStatus: {name}` resolves the status itself, and its error lists the names the board has: match against those.
-2. Match the target status (`in-progress-status-name`, default `In Progress`) **case-insensitively by substring against each transition's target `name`**, so localised names ("En cours", "Revue en cours") resolve. Use that transition's id.
+2. Match the target status (`in-progress-status-name`, default `In Progress`) case-insensitively by substring against each transition's target `name`, so localised names ("En cours", "Revue en cours") resolve. Use that transition's id.
 3. **Read that list before concluding a status does not exist** — never assume from memory that a board has no In-Progress column. Only when no target name matches do you fall back to leaving it in place and noting it.
 
 ## A stale reference is not a rejection
 
-An AC naming a file, test, or symbol that does not exist — or that pins something other than what it describes — is **not** a readiness failure. The ticket is specified; one of its references has drifted from the code. Judge criterion 2 on whether the AC is *falsifiable*, not on whether every path in it still resolves.
+An AC naming a file, test, or symbol that does not exist — or that pins something other than what it describes — is not a readiness failure. The ticket is specified; one of its references has drifted from the code. Judge criterion 2 on whether the AC is *falsifiable*, not on whether every path in it still resolves.
 
-Note it in the marker (`Spec drift: AC<N> references <X> — verify at plan time`) and let it `pass`. `implement-plan` owns the correction: it establishes ground truth, posts a `🤖 <!-- agile:spec-correction -->` comment with evidence, and satisfies the AC **by intent**. Reject only when the *intent* is unrecoverable (criterion 7's blocking unknown), never for a broken pointer.
+Note it in the marker (`Spec drift: AC<N> references <X> — verify at plan time`) and let it `pass`. `implement-plan` owns the correction: it establishes ground truth, posts a `🤖 <!-- agile:spec-correction -->` comment with evidence, and satisfies the AC by intent. Reject only when the *intent* is unrecoverable (criterion 7's blocking unknown), never for a broken pointer.
 
 **A false PREMISE is the same class as a broken pointer.** A ticket asserting a behaviour ("nothing covers X", "this path is unreachable") can simply be wrong — written from inspection, or true when filed and not since. Same handling, same owners: note it here, `implement-plan` establishes ground truth and posts the correction, `implement-pr` carries it into the PR body — a PR whose stated justification is one the author already knows is false gets reviewed against the wrong question.
 
 ## Critical-decision pre-check
 
-If validating already surfaces a **critical** decision — irreversible or high-blast-radius **and** not derivable from the ADR/PRD/Specs (destructive migration, auth/security change, breaking a shared contract, a new paid or infra dependency, data-loss risk) — return **`critical-park`** with the decision, the options, and your recommendation. The orchestrator escalates one consolidated question and parks the ticket. Never guess a critical decision into the spec.
+If validating already surfaces a critical decision — irreversible or high-blast-radius and not derivable from the ADR/PRD/Specs (destructive migration, auth/security change, breaking a shared contract, a new paid or infra dependency, data-loss risk) — return `critical-park` with the decision, the options, and your recommendation. The orchestrator escalates one consolidated question and parks the ticket. Never guess a critical decision into the spec.
 
-## Marker — mandatory, exact format
+## Marker (exact format)
 
-Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`) (`contentFormat="markdown"`). The comment **must begin with the literal HTML comment** or resume detection (which greps `🤖 <!-- agile:phase=... -->`) misses it and the phase re-runs. A `pass` omitting the per-criterion breakdown or the `Transitioned:` line fails the orchestrator's gate and is re-dispatched. Never delete prior markers.
+Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`), `contentFormat="markdown"`. It begins with the literal HTML comment: resume detection greps for it. Never delete a prior marker. A `pass` without the per-criterion breakdown or the `Transitioned:` line is re-dispatched.
 
 ```
 🤖 <!-- agile:phase=validate --> **validate — agile-10-implement — <YYYY-MM-DD>**

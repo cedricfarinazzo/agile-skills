@@ -29,7 +29,7 @@ Seven areas make a solid Vision Doc:
 6. **Constraints** — budget, deadline, technical, regulatory.
 7. **Out of scope** — what is explicitly not being built.
 
-Extract every answer the user already gave clearly. **Ask** about anything absent, or ambiguous enough to produce a meaningfully different document ("users" meaning the internal ops team versus external customers), or a constraint too vague to act on ("we need this fast" → "what's the hard deadline?"). **Infer and flag** what is strongly implied and cheap to get wrong ("reduce churn" → retention). Be concrete: not "who are the users?" but "internal employees, B2B clients, or end consumers — and what's their role?"
+Extract every answer the user already gave clearly. Ask about anything absent, or ambiguous enough to produce a meaningfully different document ("users" meaning the internal ops team versus external customers), or a constraint too vague to act on ("we need this fast" → "what's the hard deadline?"). Infer and flag what is strongly implied and cheap to get wrong ("reduce churn" → retention). Be concrete: not "who are the users?" but "internal employees, B2B clients, or end consumers — and what's their role?"
 
 **All questions in one message, never dripped; every assumption stated in that same message. Never infer silently.**
 
@@ -45,7 +45,7 @@ Wait for the answers.
 
 ## Step 3 — Create the Confluence structure
 
-The **root folder** `[Project Name]` is the single source of truth for the initiative — every later document lives as a child page of it. Then a child page titled `Vision Doc — [Project Name]`:
+The root folder `[Project Name]` is the single source of truth for the initiative — every later document lives as a child page of it. Then a child page titled `Vision Doc — [Project Name]`:
 
 ```
 # Vision Doc — [Project Name]
@@ -84,7 +84,7 @@ Budget · Deadline · Technical · Regulatory
 
 ## Step 4 — Resume logic
 
-Re-run on an existing project: read the current doc, check each section for **completeness, not just presence** (an empty section is incomplete), fill only what is missing, and refresh `Last updated`. Never remove or overwrite existing content unless explicitly asked.
+Re-run on an existing project: read the current doc, check each section for completeness, not just presence (an empty section is incomplete), fill only what is missing, and refresh `Last updated`. Never remove or overwrite existing content unless explicitly asked.
 
 ## Step 5 — Advise
 

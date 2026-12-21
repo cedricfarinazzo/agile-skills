@@ -10,19 +10,19 @@ user-invocable: false
 
 ## Purpose
 
-PR phase for `agile-10-implement`, invoked after `implement-code` pushed the branch. **This skill owns opening the PR**, off `<base-branch>`. Idempotent — it updates an existing open PR rather than opening a duplicate.
+PR phase for `agile-10-implement`, invoked after `implement-code` pushed the branch. This skill owns opening the PR, off `<base-branch>`. Idempotent — it updates an existing open PR rather than opening a duplicate.
 
 **Autonomous — never prompt the user.** This phase makes no product or design decisions: the build is done and it only describes it, so there is no critical-decision path here. Where the diff and the plan disagree, say so in the PR body and continue. This holds in `concurrency=0` inline mode too, where no agent wraps this skill.
 
 ## Source the body from the real diff
 
-The build is already done; this phase only describes it. Build the body from **the actual pushed diff** (`gh pr diff` / `git diff <base>...HEAD`) plus the ticket's `🤖 agile:phase=plan` and `🤖 agile:phase=implement` comments: the plan's AC→test map → **AC coverage** and **Testing**; the diff's files → **Changes**; the plan's flagged decisions and the `implement` comment's noted deviations → **ADR compliance**. Where the diff diverges from the plan, say so in the body — do not paper over it.
+The build is already done; this phase only describes it. Build the body from the actual pushed diff (`gh pr diff` / `git diff <base>...HEAD`) plus the ticket's `🤖 agile:phase=plan` and `🤖 agile:phase=implement` comments: the plan's AC→test map → AC coverage and Testing; the diff's files → Changes; the plan's flagged decisions and the `implement` comment's noted deviations → ADR compliance. Where the diff diverges from the plan, say so in the body — do not paper over it.
 
 ## Open or update
 
 `gh pr list --state open --head <branch> --json number,url` → found: `gh pr edit` (refresh title/body); none: `gh pr create --base <base-branch>`.
 
-**Staging the body through a file? Name it for the ticket** (`pr-<TICKET>.md`, never `pr.md`) — concurrent phase agents share one temp dir, so a generic name lets a sibling's overwrite publish its ticket's body under yours. **Then verify what actually landed:** `gh pr view <N> --json body` and confirm the ticket key is yours. `gh` reports success on the bytes it was handed, not on the ones you meant to write — a body naming another ticket is the one defect the author is structurally unable to notice.
+**Staging the body through a file? Name it for the ticket** (`pr-<TICKET>.md`, never `pr.md`) — concurrent phase agents share one temp dir, so a generic name lets a sibling's overwrite publish its ticket's body under yours. Then verify what actually landed: `gh pr view <N> --json body` and confirm the ticket key is yours. `gh` reports success on the bytes it was handed, not on the ones you meant to write — a body naming another ticket is the one defect the author is structurally unable to notice.
 
 **Title:** `[TICKET] <Story summary>`
 
@@ -41,11 +41,11 @@ The build is already done; this phase only describes it. Build the body from **t
 
 Post `🤖 agile:phase=pr` with the PR URL (noting the label on a concurrent build) and return the PR number.
 
-This phase does **not** transition the Story — the orchestrator transitions to `In Review` only after `implement-review` approves, and never to `Done`.
+This phase does not transition the Story — the orchestrator transitions to `In Review` only after `implement-review` approves, and never to `Done`.
 
-## Marker — mandatory, exact format
+## Marker (exact format)
 
-Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`) (`contentFormat="markdown"`). The comment **must begin with the literal HTML comment** or resume detection (which greps `🤖 <!-- agile:phase=... -->`) misses it and the phase re-runs. Never delete prior markers.
+Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`), `contentFormat="markdown"`. It begins with the literal HTML comment: resume detection greps for it. Never delete a prior marker.
 
 ```
 🤖 <!-- agile:phase=pr --> **pr — agile-10-implement — <YYYY-MM-DD>**
