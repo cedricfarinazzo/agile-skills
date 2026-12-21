@@ -1,6 +1,6 @@
 ---
 name: agile-13-sprint-closeout
-description: "Mandatory end-of-sprint epic gate, 3 lenses: engineer (smoke + integration), architect (Confluence specs vs delivered code), tech lead (deep severity-graded review of all sprint diffs). Triggers: sprint closeout, close sprint, /sprint-closeout. After last merge + agile-12-tech-debt-sweep, before retro."
+description: "Mandatory end-of-sprint epic gate, 3 lenses: engineer (smoke + integration), architect (Confluence specs vs delivered code), tech lead (severity-graded review of what spans the sprint's PRs). Triggers: sprint closeout, close sprint, /sprint-closeout. After last merge + agile-12-tech-debt-sweep, before retro."
 ---
 
 # agile_13_sprint_closeout
@@ -15,7 +15,7 @@ Three lenses, each catching a class of failure invisible to the others. A single
 
 1. **Engineer** — does the wired-together system actually work on a freshly rebuilt dev stack? (Phases 0–2, 5–6)
 2. **Architect / PM** — does the delivered code match the documented intent? (Phase 3)
-3. **Tech Lead** — does it hold up under an impartial deep review? (Phase 4)
+3. **Tech Lead** — do the sprint's PRs hold up together? (Phase 4)
 
 On Claude Code, Phases 3 and 4 are read-only and independent — run them concurrently, and alongside a stack rebuild already in progress; only Phases 5–6 need the stack to themselves.
 
@@ -73,15 +73,19 @@ Wear the architect and PM hat, not the engineer hat: integration tests stay gree
 
 **3.4 — Cross-epic consistency.** With multiple epics in one sprint, walk the surface they share (data model, API contract, auth boundary, UI navigation). Two epics each passing their own ACs while together breaking a shared invariant is the failure this step exists for.
 
-## Phase 4 — Tech Lead deep code review (impartial)
+## Phase 4 — Tech Lead review of the whole sprint (impartial)
 
-Flag every issue you would flag if a stranger wrote this code.
+Every file was already read in full by the independent reviewer of its own PR. This pass looks for what no single PR shows. Judge it as if a stranger wrote it.
 
-**4.1 — Scope the diff.** Find the sprint-start commit (`git rev-list -1 --first-parent --before="<sprint-start-date>" main`: the last commit before the sprint; the train squash-merges, so there are no merge commits to look for), then `git diff --name-only <sprint-start-sha>..HEAD`. Read every changed file in full — the diff hides surroundings, and bugs hide in surroundings.
+**4.1 — Scope.** Find the sprint-start commit (`git rev-list -1 --first-parent --before="<sprint-start-date>" main`; the train squash-merges, so there are no merge commits to look for), then `git diff --name-only <sprint-start-sha>..HEAD` and `git log --name-only` for which PRs touched what. Read in full:
 
-**4.2 — Lenses:** correctness, security, architecture invariants (every one in the root and sub `CLAUDE.md/AGENTS.md`), naming and conventions, documentation drift, duplication and dead code, performance (N+1, unbounded queries, blocking I/O in async code), operations (logging, explicit errors, restart safety), and migrations. For tests, judge depth, not count: does each exercise its AC, cover negative paths, and run in any order?
+- files two or more PRs changed, and shared code (contracts, schemas, types, config, auth) any PR changed, with its callers;
+- migrations, in the order they run;
+- **every changed file of a PR with no independent review**: merged outside the train, so no `🤖 <!-- agile:phase=post_merge -->` marker on its ticket.
 
-**4.3 — Severity, one per finding.** Critical — a runtime error, data corruption, security issue, autogenerate drift, or architecture-invariant breach; blocks closeout. Minor — misleading docs, a wrong port in a docstring, a missing run command, a stale AC description, worthwhile cleanup; files as cleanup tickets. Nit — style preference, not load-bearing; listed for the team to decide. Nits are valid output here — closeout is the exhaustive pass (merge-train review is deliberately two-tier). Don't promote nits to Minor to feel rigorous, or drop them to feel kind.
+**4.2 — Look for:** two PRs that assume different things about one contract, invariant or default; an architecture invariant (root and sub `CLAUDE.md/AGENTS.md`) broken by the sum of changes; the same helper written twice; a path one PR made dead or unguarded for another; migrations that conflict or run in the wrong order; load that adds up (N+1, unbounded queries); inconsistent errors, logging or auth on one flow; tests that depend on order or on each other's state.
+
+**4.3 — Severity, one per finding.** Critical — a runtime error, data corruption, security issue, autogenerate drift, or architecture-invariant breach; blocks closeout. Minor — misleading docs, a wrong port in a docstring, a missing run command, a stale AC description, worthwhile cleanup; files as cleanup tickets. Nit — style preference, not load-bearing; listed for the team to decide. Do not promote a nit to Minor.
 
 **4.4 — Output** a numbered, severity-grouped list, Critical first, each with `file:line` + a one-sentence root cause + a one-sentence fix:
 
@@ -95,8 +99,6 @@ Flag every issue you would flag if a stranger wrote this code.
 ### Nit
 1. `frontend/src/…/A.tsx:55` — magic `4000` (toast duration) repeated in 3 components. Fix: `TOAST_DURATION_MS`.
 ```
-
-**4.5 — Impartiality is this lens's whole job.** Flag anything that would confuse a stranger in six months; dismissing an intentional finding is the team's call, not yours.
 
 ## Phase 5 — Integration suite vs a fresh testing stack
 

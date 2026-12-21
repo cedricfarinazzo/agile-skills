@@ -15,16 +15,14 @@
 
 ## Agents
 
-One per dispatch point, sized to the phase. Each invokes its sub-skill through the Skill tool.
+One per dispatch point, sized to its phases. Each invokes its sub-skills through the Skill tool, and each sub-skill still posts its own marker.
 
 | Agent | Runs | Model / effort | Why |
 |---|---|---|---|
-| `agile-execution:ticket-validator` | `implement-validate` | sonnet / low | a gate whose miss wastes a whole ticket build |
-| `agile-execution:ticket-planner` | `implement-plan` | opus / medium | nothing downstream re-derives the plan |
-| `agile-execution:build-implementer` | `implement-code` | opus / medium | writes the code everything else is measured against; `pr-reviewer` re-reads it |
-| `agile-execution:pr-publisher` | `implement-pr` | sonnet / low | assembles a body from the diff and markers |
-| `agile-execution:self-reviewer` | `implement-review` | sonnet / medium | validates and publishes the author's verdict |
-| `agile-execution:review-lens` | lens fan-out, opt-in for a large PR only (default is one single-pass six-lens read, no subagents) | sonnet / medium | read-only evidence that `self-reviewer` validates |
+| `agile-execution:ticket-planner` | `implement-validate`, then `implement-plan` on a pass | opus / medium | both read the same ticket and documents; nothing downstream re-derives the plan |
+| `agile-execution:build-implementer` | `implement-code`, then `implement-pr` | opus / medium | writes the code everything else is measured against, and describes the diff it just made; `pr-reviewer` re-reads both |
+| `agile-execution:self-reviewer` | `implement-review` | sonnet / low | reads the diff for what the author can fix now; `pr-reviewer` reads every file in full before merge |
+| `agile-execution:review-lens` | lens fan-out, opt-in for a large PR only (default is one single-pass six-lens read, no subagents) | sonnet / low | read-only evidence that `self-reviewer` validates |
 | `agile-execution:build-monitor` | `implement-monitor` | sonnet / low | owns the flake-vs-regression call and fixes on the shared stack |
 
 ## Dispatch and verify

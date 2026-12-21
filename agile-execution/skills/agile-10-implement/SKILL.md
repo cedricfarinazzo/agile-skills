@@ -15,18 +15,16 @@ Clears the build queue: every eligible `To Do` Story on the active board becomes
 
 ## Sub-skills — dispatch each, never inline its logic
 
-Per ticket, in order. Each is one 🤖 resume-marker phase, runs in its named agent (which invokes the sub-skill via the Skill tool at that phase's scoped model/effort), and returns a receipt. Improve a phase by editing *its* sub-skill, never here.
+Per ticket, in order. Each sub-skill is one 🤖 resume-marker phase with its own receipt. An agent that runs two of them reads the ticket and code once, posts both markers, and returns both receipts. Improve a phase by editing its sub-skill, never here.
 
 | Phase | Sub-skill | Agent |
 |-------|-----------|-------|
-| validate | `implement-validate` | `agile-execution:ticket-validator` |
-| plan | `implement-plan` | `agile-execution:ticket-planner` |
-| implement | `implement-code` | `agile-execution:build-implementer` |
-| pr | `implement-pr` | `agile-execution:pr-publisher` |
+| validate, plan | `implement-validate`, then `implement-plan` on a `pass` | `agile-execution:ticket-planner` |
+| implement, pr | `implement-code`, then `implement-pr` once the gate is green | `agile-execution:build-implementer` |
 | review | `implement-review` | `agile-execution:self-reviewer`; for a large PR, fan out `agile-execution:review-lens` directly from here, then dispatch `self-reviewer` with their receipts to validate, aggregate, and publish the verdict |
 | monitor | `implement-monitor` | `agile-execution:build-monitor` |
 
-`implement-code` finishes at commit+push and does not open the PR — that is `implement-pr`.
+A resumed ticket enters at its missing phase: tell the agent which sub-skill to start from. A fix pass runs `implement-code`, then `implement-pr` to refresh the body.
 
 ## Dispatch-and-verify
 
@@ -54,7 +52,7 @@ Dispatch gotchas:
 
 - **Every phase owes its Jira transition**, whoever runs it. A marker is no proof the transition landed: check the status once the chain returns.
 - **A build subagent cannot discover the project's gate** — it does not inherit the consumer `CLAUDE.md/AGENTS.md` or the CI workflow. Paste the complete gate list verbatim into its prompt (every CI lint command, not just the formatter, plus the test tiers and repo validators) and require a real exit code per gate.
-- **`implement-code` stops at push:** the PR and the `status_change` are separate steps.
+- **The `status_change` is yours**, after the review approves; no agent makes it.
 
 ## Concurrency — `0` inline / `1` sequential / `N` worktrees
 
@@ -148,12 +146,12 @@ Each sub-skill is idempotent on partial state.
 
 **Inline (`concurrency=0`) owes every marker a dispatched run owes** — the marker IS the receipt: post it before advancing, never batched at the end. The merge path closes the trail with `post_merge` (`merge-jira-postmortem`); a ticket at Done with build markers and no `post_merge` was merged outside the train, and the closeout reports it.
 
-**Dispatch each phase to its named agent** (table above), passing the ticket key, the resolved config, and the receipt it must return; verify before advancing. At every concurrency: `N>1` parallelises across TICKETS, never by merging phases into one agent; every phase of a ticket works in that ticket's one worktree (pass `mode=concurrent` to `implement-code`). Blocker gate, resume logic, and review gate are unchanged.
+**Dispatch each phase to its named agent** (table above), passing the ticket key, the resolved config, and the receipts it must return; check them all before advancing. `N>1` runs tickets in parallel, never one ticket's phases: they share that ticket's one worktree (pass `mode=concurrent`).
 
-1. **`implement-validate`** (`agile-execution:ticket-validator`) → `out-of-scope` (wrong repo) or `rejected` (under-spec'd → Needs Info) → skip the ticket, continue; `critical-park` → escalate one consolidated question, park, continue; `pass` → proceed.
-2. **`implement-plan`** (`agile-execution:ticket-planner`) → plan + AC→test map (`🤖 plan`).
+1. **`implement-validate`** (`agile-execution:ticket-planner`) → `out-of-scope` (wrong repo) or `rejected` (under-spec'd → Needs Info): the agent stops, skip the ticket. `critical-park` → escalate one consolidated question, park, continue. `pass` → it goes on.
+2. **`implement-plan`** (same agent) → plan + AC→test map (`🤖 plan`).
 3. **`implement-code`** (`agile-execution:build-implementer`) → branch off base, implement, tests, gate green, commit, push (`🤖 implement`).
-4. **`implement-pr`** (`agile-execution:pr-publisher`) → open or update the PR (`🤖 pr`).
+4. **`implement-pr`** (same agent) → open or update the PR (`🤖 pr`).
 5. **`implement-review`** (`agile-execution:self-reviewer`) → all six lenses from one read, verdict posted to PR + Story (large PR: `review-lens` fan-out first, as above).
    - **changes requested** → re-invoke `implement-code` with the numbered findings (blockers and warnings), then re-review. Loop to approved. Cap: >3 cycles without converging → leave the PR open, post a 🤖 blocked comment, skip the ticket.
    - **approved** → post `🤖 review`, continue.

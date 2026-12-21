@@ -15,7 +15,7 @@ A flagged receipt shows a toast and a `✖` on the Guards tab; a clean one shows
 ```text
 2 of 9 receipt(s) flagged
 pr-reviewer          PR #42    no reviewed sha
-ticket-validator               blocked: Jira returned 403 on transition
+ticket-planner                 blocked: Jira returned 403 on transition
 ```
 
 | Flag | Meaning |

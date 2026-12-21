@@ -39,7 +39,7 @@ On Codex, run `codex plugin add agile-sprint-close@agile-skills` and invoke `$<s
 |---|---|
 | **Engineer** | Does the system work on a freshly rebuilt dev stack? (smoke and integration) |
 | **Architect / PM** | Does delivered code match the documented intent (Vision, PRD, ADR, Roadmap, epic ACs)? |
-| **Tech Lead** | Does it hold up under an impartial deep review of all sprint diffs? |
+| **Tech Lead** | Do the sprint's PRs hold up together? Reads shared code, files several PRs changed, migrations, and any PR merged without an independent review |
 
 A single Critical from any lens blocks closeout. The report goes to the `Closeouts` container (a Confluence page or folder) in a fixed nine-section layout (a phase not run is marked NOT RUN, never omitted), is read back to check its parent and rendering, and the retro reads it. It catches a sprint whose ACs pass individually but whose wired system fails. Phase 6.5 picks up the Jira links the merge train reported as failed.
 

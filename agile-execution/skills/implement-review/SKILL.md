@@ -40,7 +40,7 @@ Unresolvable PR link → return verdict `cannot-review` ("No PR resolvable for [
 
 ## Step 2 — Review across six lenses
 
-**Read every changed file in full** — bugs hide in the surroundings a diff omits. Each lens produces ✅ passes, ⚠️ warnings (non-blocking follow-up), ❌ blockers (must fix).
+**Read the whole diff at the PR head**, every file in it. Open a file in full (`git show <sha>:<path>`) where the hunk alone cannot settle a finding or an AC: a caller, a guard above it, a shared type. The independent `merge-review-pr` reads every changed file in full before merge; this pass catches what the author can fix now. Each lens produces ✅ passes, ⚠️ warnings (non-blocking follow-up), ❌ blockers (must fix).
 
 **One read, all six lenses, no further dispatch.** For a large PR only, the orchestrator dispatches `agile-execution:review-lens` per lens group and passes you the receipts: check their file coverage, evidence and AC bindings, then publish the single verdict (Step 3).
 
@@ -61,7 +61,7 @@ Unresolvable PR link → return verdict `cannot-review` ("No PR resolvable for [
 - **A new field on a shared structure needs a test at the producer.** A formatter tested on hand-built input passes while nothing fills the field; so does a hand-listed mapper or DTO copy. Name the test that proves the producer fills it. Otherwise a blocker.
 
 **The verdict carries a machine-checkable receipt.** A bare "six ✅" is not a review; the orchestrator rejects a verdict missing any of:
-1. **Files-read list** — every file in the diff with its line count. The orchestrator compares against `gh pr diff <N> --name-only` and rejects a mismatch. A partial read (`offset`/`limit`) does not count.
+1. **Files-read list** — every file in the diff, `(in full)` on those you opened. The orchestrator compares it with `gh pr diff <N> --name-only` and rejects a mismatch.
 2. **A finding per lens** — each of the six gets a line with ≥1 `file:line` cite or an explicit "N/A because …". A ✅ with no citation is rejected.
 3. **Per-AC line binding** — each AC → the `file:line` satisfying it, in the approved path too.
 
@@ -74,7 +74,7 @@ Post to both the PR and the Jira Story — autonomously, no "shall I post?".
 ```
 ## Code Review — APPROVED — [date]   (AI-assisted back/infra/ops review)
 PR: [link]   Story: [PROJ-XXX]
-Files read in full: `a.py` (123) · `b.ts` (45) · …    (must equal the PR diff file set)
+Files read: `a.py` · `b.ts` (in full) · …    (must equal the PR diff file set)
 Lenses (each with evidence):
   ✅ Architecture — <file:line> <what confirmed>
   ✅ Security ..... — <file:line> or "N/A because no new endpoint/input"

@@ -40,10 +40,10 @@ Why: merges are sequential and each moves the base, so every open PR pays a reba
 
 | mode | how each orchestrator runs | agent boundary |
 |---|---|---|
-| `dispatch=phase` (default) | inline in this context via the Skill tool | one named agent per phase (validate, plan, code, …; update, review, postmortem) |
+| `dispatch=phase` (default) | inline in this context via the Skill tool | named agents (validate + plan, code + PR, self-review; update, review, postmortem) |
 | `dispatch=session` | inside one `agile-sprint-drain:build-session` agent, then one fresh `agile-sprint-drain:merge-session` agent, per pass | one agent per orchestrator run; every phase runs inline in it (`concurrency=0`) |
 
-**`phase`** — each phase runs in its own named agent with a capped receipt; the price is that each starts cold and re-reads the ticket, ADR, plan and touched files. `concurrency>1` gives a git worktree per ticket.
+**`phase`** — phases run in named agents with capped receipts; the price is that each starts cold and re-reads the ticket, ADR, plan and touched files. `concurrency>1` gives a git worktree per ticket.
 
 **`session`** — trades per-phase isolation for prompt-cache reuse: a ticket's reads stay cached through validate → plan → code → review → publish.
 

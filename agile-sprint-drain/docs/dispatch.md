@@ -4,7 +4,7 @@
 
 ## `dispatch=phase` (default)
 
-The drain invokes both orchestrators **inline via the Skill tool**. Every phase runs in its own named agent one layer down. You get per-phase tool-grant enforcement, parallel builds under `concurrency=N`, and an independent build-side review.
+The drain invokes both orchestrators **inline via the Skill tool**. The phases run in named agents one layer down (validate + plan, code + PR, self-review; then update, review, postmortem). You get per-phase tool-grant enforcement, parallel builds under `concurrency=N`, and an independent build-side review.
 
 ## `dispatch=session`
 

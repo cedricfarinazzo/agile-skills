@@ -48,7 +48,7 @@ Grant reads generously, from the sub-skill's actual steps; an under-granted read
 | `review-lens` | `Skill`, `Write`/`Edit`, posting tools | Invoking `implement-review` would run its Step 3, which posts a verdict to the PR and Jira — one duplicate review per lens slice. It reads the SKILL.md as a file. |
 | `pr-reviewer` | `Write`/`Edit`, posting tools | It reviews; it never fixes and never posts to Jira. The postmortem owns that. |
 | `jira-postmortem` | `mcp__atlassian__createIssueLink`, `mcp__atlassian__executeWrite` | The skill forbids link creation — the train's 3g owns it, and its Phase 4 reconciles what 3g could not reach. The grant enforces what prose only asked for. |
-| `ticket-validator`, `ticket-planner`, `pr-publisher` | `Edit` | None of them modifies source. |
+| `ticket-planner` | `Write`, `Edit` | It reads the code; it never changes it. |
 | `build-session`, `merge-session` | `Agent`, `EnterWorktree` | They run their orchestrator with `concurrency=0`; a dispatch from inside would be depth 2. Their grant is otherwise the union of the phases they run inline, so the per-phase withholdings above do not apply inside them. |
 
 **The Atlassian server renamed tools; grant and name both**, current name first: `addOrEditJiraIssueComment` / `addCommentToJiraIssue`, `getConfluenceContent` / `getConfluencePage`, `updateConfluenceContent` and `moveConfluenceContent` / `updateConfluencePage`, `createJiraIssueLink` through `executeWrite` / `createIssueLink`. An agent that reads comments also needs `listJiraIssueComments`. `executeWrite` runs any write by name, so only `merge-session` holds it.
@@ -59,13 +59,14 @@ Size by the judgement the phase needs and what a miss costs. Ask what re-reads t
 
 | Agent | Model / effort | Why |
 |---|---|---|
-| `ticket-planner`, `pr-reviewer` | opus / medium | single points of no recovery — nothing downstream re-derives the plan, nothing re-reads the code before `main` |
-| `build-implementer` | opus / medium | writes the code everything else is measured against; opus for quality, medium because the plan already framed the work and `pr-reviewer` re-reads the result |
-| `fix-until-satisfied`, `review-lens`, `self-reviewer` | sonnet / medium | heavy cognitive work with a downstream check — the independent `pr-reviewer` gate re-reads the same code before merge; for the two review agents the read *is* the job |
-| `ticket-validator`, `build-monitor` | sonnet / low | look mechanical, own a **silent** failure mode — readiness scoring, and the flake-vs-regression call plus the stack-side fix |
+| `ticket-planner`, `pr-reviewer` | opus / medium | single points of no recovery — nothing downstream re-derives the plan, nothing re-reads the code before `main`; `ticket-planner` also owns readiness, whose miss is silent |
+| `build-implementer` | opus / medium | writes the code everything else is measured against, then the PR body from that diff; medium because the plan framed the work and `pr-reviewer` re-reads the result |
+| `fix-until-satisfied` | sonnet / medium | heavy work with a downstream check: `pr-reviewer` re-reads the delta before merge |
+| `self-reviewer`, `review-lens` | sonnet / low | a read of the diff that `pr-reviewer` repeats in full; a miss here costs a merge-side fix, not a defect on `main` |
+| `build-monitor` | sonnet / low | looks mechanical, owns a **silent** failure mode: the flake-vs-regression call plus the stack-side fix |
 | `build-session` | opus / low | runs a whole orchestrator inline; opus for code authoring, low effort to cut cost since the plan frames the work and the merge review re-reads the result |
 | `merge-session` | sonnet / medium | runs the merge train inline; sonnet to cut cost, so the pre-`main` review here runs one tier below `pr-reviewer` in `dispatch=phase` |
-| `pr-publisher`, `jira-postmortem`, `pr-updater` | sonnet / low | mechanical, or fully re-read downstream: a body assembled from a diff, a templated comment + one transition, and a rebase whose result `pr-reviewer` reads file-by-file at 3b |
+| `jira-postmortem`, `pr-updater` | sonnet / low | mechanical, or fully re-read downstream: a templated comment + one transition, and a rebase whose result `pr-reviewer` reads file-by-file at 3b |
 
 ## Text kept in several files
 
