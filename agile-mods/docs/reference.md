@@ -35,7 +35,7 @@ They stay on until `/agile-board reset` or a new session. No text ends them, so 
 
 ### Merge gates
 
-`gh pr merge <n>` and `merge_pull_request` are checked at the moment of the call. Flags may come first, and a merge inside `$(…)` or `bash -c "…"` is read too. A merge the gates cannot tie to one PR (no number, a URL, a branch or a variable, `--repo`, two merges on a line) is refused while any of the three gates enforces, with nothing to allow once:
+`gh pr merge <n>` and `merge_pull_request` are checked at the moment of the call. Flags may come first, and a merge inside `$(…)` or `bash -c "…"` is read too. A merge the gates cannot tie to one PR (no number, a URL, a branch or a variable, `--repo`, two merges on a line) is refused while any of the three gates enforces, with nothing to allow once. So is one the words cannot show: `gh` in a variable, a git alias or a pager, or `gh`, `pr` and `merge` named on a line that runs any program but `git`, `gh`, `cd` and the print/search ones (`echo pr merge 42 | xargs gh`). The posting check of the tool grants reads `gh` the same way:
 
 | Gate | Option | Passes when |
 |---|---|---|

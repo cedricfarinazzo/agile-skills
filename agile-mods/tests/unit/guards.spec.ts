@@ -21,10 +21,12 @@ describe('grant backstop', () => {
   test('a posting call is refused however gh or the server spells it', () => {
     const reviewer = (command: string) => grantDenial('agile-merge-review:pr-reviewer', 'Bash', { command })
     for (const command of ['gh api repos/o/r/issues/4/comments -f body=x', 'gh api --method=POST repos/o/r/issues/4/comments', 'gh -R o/r pr comment 4 -b x', 'gh pr -R o/r review 4 --approve',
-      'bash -c "gh pr comment 4 -b x"', 'echo "$(gh pr comment 4 -b x)"', `gh api graphql -f query='mutation { addComment(input: {}) { x } }'`, 'cd /w && git push origin x']) {
+      'bash -c "gh pr comment 4 -b x"', 'echo "$(gh pr comment 4 -b x)"', `gh api graphql -f query='mutation { addComment(input: {}) { x } }'`, 'cd /w && git push origin x',
+      `git -c alias.x='!gh pr comment 5 -b y' x`, `GIT_PAGER='gh pr comment 5 -b y' git log`, 'echo "$(gh pr comment 5 -b "$(cat x)")"', 'X=gh; $X pr comment 5 -b y', '$(echo gh) pr comment 5 -b y', 'echo pr comment 5 | xargs gh',
+      'gh api graphql -F query=@m.graphql', 'gh api graphql -f query="$Q"', 'gh api graphql --input m.json', 'bash <<EOF\ngh pr comment 5 -b y\nEOF']) {
       expect(reviewer(command)).toContain('never posts')
     }
-    for (const command of ['gh api repos/o/r/pulls/4/comments', 'gh api -X GET repos/o/r/issues -f state=open', `gh api graphql -f query='query { viewer { login } }'`, 'grep -rn "gh pr comment" docs/', `git show ${SHA}:a.md | grep "git push"`, 'gh pr diff 4']) {
+    for (const command of ['gh api repos/o/r/pulls/4/comments', 'gh api -X GET repos/o/r/issues -f state=open', `gh api graphql -f query='query { viewer { login } }'`, 'grep -rn "gh pr comment" docs/', `git show ${SHA}:a.md | grep "git push"`, 'gh pr diff 4', 'git log --grep "gh pr comment" --oneline', 'gh pr view 4 && npm test']) {
       expect(reviewer(command)).toBeUndefined()
     }
     for (const tool of ['addOrEditJiraIssueComment', 'updateConfluenceContent', 'createConfluenceContent', 'executeWrite']) expect(grantDenial('agile-merge-review:pr-reviewer', `mcp__atlassian__${tool}`, {})).toContain('never posts')
@@ -198,10 +200,11 @@ describe('3f merge gates', () => {
 
   test('a merge the gates cannot tie to one PR is told apart, however it is spelled', () => {
     for (const command of ['gh pr merge --squash', 'gh pr merge https://github.com/o/r/pull/42 --squash', 'gh pr merge feat/x', 'gh pr merge $PR --squash', 'gh -R o/r pr merge 42', 'gh pr merge 42 --repo o/r',
-      'gh pr merge 1 --squash && gh pr merge 2 --squash', 'bash -c "gh pr merge --squash"']) {
+      'gh pr merge 1 --squash && gh pr merge 2 --squash', 'bash -c "gh pr merge --squash"',
+      'X=gh; $X pr merge', '$(echo gh) pr merge --squash', `git -c alias.m='!gh pr merge --squash' m`, 'echo pr merge 42 | xargs gh', 'echo 42 | xargs gh pr merge']) {
       expect(mergeFormProblem(command)).toContain('by PR number')
     }
-    for (const command of [`gh pr merge 42 --squash --match-head-commit ${SHA}`, 'gh pr merge --squash 42', 'gh pr view 42', 'grep -rn "gh pr merge" docs/', 'git commit -m "docs: gh pr merge form"', 'gh pr comment 4 --body "then gh pr merge"', 'git merge x']) {
+    for (const command of [`gh pr merge 42 --squash --match-head-commit ${SHA}`, 'gh pr merge --squash 42', 'gh pr view 42', 'grep -rn "gh pr merge" docs/', 'git commit -m "docs: gh pr merge form"', 'git commit -am "docs: gh pr merge form"', 'npm test && git commit -m "after gh pr merge"', `S=$(gh pr merge 42 --match-head-commit ${SHA})`, 'gh pr comment 4 --body "then gh pr merge"', 'git merge x']) {
       expect(mergeFormProblem(command)).toBeUndefined()
     }
     // flags first, more blanks, a wrapper: the same merge

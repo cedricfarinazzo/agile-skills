@@ -204,6 +204,36 @@ export const pushesIn = (command: string) => gitCommandsOf(command).some(c => c 
 /** A gh command a line runs: its words after `gh`, without the repo and host options, which are noted. */
 type GhCommand = { words: string[]; repo: boolean }
 
+/** The text of each `$(…)`, parentheses balanced, and of each backtick pair: what the shell runs inside a line. */
+function substitutionsOf(command: string): string[] {
+  const out = [...command.matchAll(/(?<!\\)`([^`]*)`/g)].map(m => m[1]!)
+  for (const m of command.matchAll(/(?<!\\)\$\(/g)) {
+    const from = m.index! + 2
+    let depth = 1
+    let i = from
+    for (; i < command.length && depth; i++) depth += command[i] === '(' ? 1 : command[i] === ')' ? -1 : 0
+    out.push(command.slice(from, depth ? undefined : i - 1))
+  }
+  return out
+}
+
+/** Whether a git or gh segment takes word k as text: a message (`-am` too), or what git log searches for. */
+const isText = (words: string[], k: number) =>
+  /^(\S*\/)?(git|gh)$/.test(programOf(words)) &&
+  (MESSAGE_FLAG.test(words[k - 1] ?? '') || /^(-[a-z]*m|--grep|-S|-G)$/.test(words[k - 1] ?? '') || /^(--(message|body|title|notes|subject|grep)=|-[SG])/.test(words[k]!))
+
+/**
+ * Where gh stands in a segment: the word itself, or one the shell computes (`$X pr merge`). -1 when the
+ * segment starts at `pr` or `issue`, its program computed before a split (`$(…) pr merge`); -2 when nowhere.
+ */
+function ghAt(words: string[]): number {
+  const g = words.findIndex(w => /(^|\/)gh$/.test(w))
+  if (g >= 0) return g
+  const sub = words.findIndex((w, i) => /^(pr|issue)$/.test(w) && GH_VERB.test(words[i + 1] ?? ''))
+  return sub === 0 ? -1 : sub > 0 && words[sub - 1]!.includes('$') ? sub - 1 : -2
+}
+const GH_VERB = /^(comment|review|merge|edit|close|ready|create)$/
+
 /**
  * Every gh command a line could run, read from the words as the shell resolves them: behind a wrapper,
  * inside `$(…)`, in text or a heredoc another program gets (`bash -c "gh …"`). A message git or gh
@@ -215,8 +245,8 @@ function ghCommandsOf(command: string, depth = 0): GhCommand[] {
   const body = dataHeredocsOut(command)
   for (const words of shellWords(withoutHeredocs(body))) {
     const reads = safeSegment(words, READ_ONLY)
-    const g = words.findIndex(w => /(^|\/)gh$/.test(w))
-    if (g >= 0 && !reads) {
+    const g = ghAt(words)
+    if (g >= -1 && !reads) {
       const rest: string[] = []
       let repo = false
       for (let i = g + 1; i < words.length; i++) {
@@ -230,15 +260,32 @@ function ghCommandsOf(command: string, depth = 0): GhCommand[] {
       }
       found.push({ words: rest, repo })
     }
-    if (depth < 3 && !reads && !/(^|\/)(git|gh)$/.test(programOf(words))) {
-      for (const w of words) if (/\s/.test(w) && /\bgh\b/.test(w)) found.push(...ghCommandsOf(w, depth + 1))
+    if (depth < 4 && !reads) {
+      // text a program could run, a git alias or pager (`-c alias.x='!gh …'`) included
+      words.forEach((w, k) => {
+        if (/\s/.test(w) && /\bgh\b/.test(w) && !isText(words, k)) found.push(...ghCommandsOf(w.replace(/^[\w.-]+=/, '').replace(/^!/, ''), depth + 1))
+      })
     }
   }
-  if (depth < 3) {
-    for (const m of withoutHeredocs(body).matchAll(/"[^"]*?\$\(([^()]*)\)[^"]*?"/g)) found.push(...ghCommandsOf(m[1]!, depth + 1))
+  if (depth < 4) {
+    for (const text of substitutionsOf(withoutHeredocs(body))) found.push(...ghCommandsOf(text, depth + 1))
     for (const text of heredocBodies(body)) found.push(...ghCommandsOf(text, depth + 1))
   }
   return found
+}
+
+/**
+ * Whether a line names a gh command the words do not show, read as the worst case like a hidden push:
+ * gh, then or before it pr or issue and the verb, outside messages, on a line that runs any program but
+ * git, gh, cd and the print/search ones (`echo pr merge 42 | xargs gh`).
+ */
+function hiddenGh(command: string, verb: RegExp): boolean {
+  if (textOnly(command)) return false
+  const body = dataHeredocsOut(command)
+  const segments = shellWords(withoutHeredocs(body))
+  if (segments.every(words => safeSegment(words, SAFE_PROGRAM))) return false
+  const words = [...segments.flatMap(s => s.filter((_, k) => !isText(s, k))), ...heredocBodies(body)].join(' ').split(/[^\w-]+/)
+  return words.includes('gh') && words.some((w, i) => /^(pr|issue)$/.test(w) && verb.test(words[i + 1] ?? ''))
 }
 
 const GH_POSTS: Record<string, RegExp> = { pr: /^(comment|review|merge|edit|close|ready)$/, issue: /^(comment|edit|close|create)$/ }
@@ -251,8 +298,9 @@ const onlyReads = (command: string) =>
 /** Whether a line posts to GitHub or pushes: a posting gh command, a `gh api` write in any spelling, or a push. */
 const postsIn = (command: string) =>
   ghCommandsOf(command).some(({ words }) => GH_POSTS[words[0] ?? '']?.test(words[1] ?? '')) ||
-  // a graphql query is sent with fields too: it posts only when it holds a mutation
-  ghApiCalls(command).some(c => (c.endpoint === 'graphql' ? /\bmutation\b/.test(command) : c.writes)) ||
+  hiddenGh(command, GH_VERB) ||
+  // a graphql query is sent with fields too: it posts when it holds a mutation, or cannot be read
+  ghApiCalls(command).some(c => (c.endpoint === 'graphql' ? /\bmutation\b/.test(graphqlSource(command) ?? 'mutation') : c.writes)) ||
   (!onlyReads(command) && pushesIn(command))
 
 /**
@@ -291,7 +339,7 @@ const MERGE_VALUED = /^(-t|--subject|-b|--body|-F|--body-file|-A|--author-email|
 
 /** Every `gh pr merge` of a line: its PR when a plain number names it, the head it pins, and whether it names a repo. */
 function mergesIn(command: string): { pr?: number; head?: string; repo: boolean }[] {
-  return ghCommandsOf(command).filter(({ words }) => words[0] === 'pr' && words.includes('merge')).map(({ words, repo }) => {
+  const merges = ghCommandsOf(command).filter(({ words }) => words[0] === 'pr' && words.includes('merge')).map(({ words, repo }) => {
     let named: string | undefined
     let head: string | undefined
     for (let i = words.indexOf('merge') + 1; i < words.length; i++) {
@@ -304,6 +352,8 @@ function mergesIn(command: string): { pr?: number; head?: string; repo: boolean 
     }
     return { ...(named && /^\d+$/.test(named) && { pr: Number(named) }), head: head && /^[0-9a-f]{7,40}$/.test(head) ? head : undefined, repo }
   })
+  // one merge read twice (its words, and the $(…) around it) is one merge
+  return merges.filter((m, i) => merges.findIndex(x => JSON.stringify(x) === JSON.stringify(m)) === i)
 }
 
 /**
@@ -313,7 +363,8 @@ function mergesIn(command: string): { pr?: number; head?: string; repo: boolean 
  */
 export function mergeFormProblem(command: string): string | undefined {
   const merges = mergesIn(command)
-  if (!merges.length || (merges.length === 1 && merges[0]!.pr !== undefined && !merges[0]!.repo)) return undefined
+  if (!merges.length && !hiddenGh(command, /^merge$/)) return undefined
+  if ((merges.length === 1 && merges[0]!.pr !== undefined && !merges[0]!.repo)) return undefined
   return 'the 3f gates read one merge per command, by PR number in this repo: gh pr merge <n> --squash --match-head-commit <reviewed sha>, with no URL, branch, variable or --repo.'
 }
 
@@ -657,6 +708,9 @@ function graphqlQueries(command: string): string | undefined {
   }
   return texts.length ? texts.join('\n') : undefined
 }
+/** The graphql text of a line to judge: its literal queries, or the line itself when nothing in it is computed; undefined when a query cannot be read. */
+const graphqlSource = (command: string): string | undefined =>
+  graphqlQueries(command) ?? (/\$|@|--input/.test(command.replace(/\$\w+\s*:/g, '')) ? undefined : command)
 const GRAPHQL_WRITE_OK = /^(addPullRequestReviewThreadReply|addPullRequestReviewComment|addPullRequestReview|submitPullRequestReview|addComment|updateIssueComment|resolveReviewThread|unresolveReviewThread|addLabelsToLabelable|removeLabelsFromLabelable)$/
 
 // the GitHub MCP writes the loop may make: comments, reviews, PR edits; merge and create are gated by 3f and the ticket cap
@@ -705,9 +759,8 @@ export function sideDoorDenial(tool: string, args: Record<string, unknown>): str
     const graphql = 'the loop writes to GitHub through GraphQL only for comments, replies, reviews and labels, with the query written out; branches change with git push, where the guards read it.'
     // each graphql call's query, from its own words: a literal `query=` the line shows in full is judged by
     // itself; a query the line does not show (a variable, a file, stdin) cannot be read
-    const queries = graphqlQueries(command)
-    const source = queries ?? command
-    if (!queries && /\$|@|--input/.test(command.replace(/\$\w+\s*:/g, ''))) return graphql
+    const source = graphqlSource(command)
+    if (source === undefined) return graphql
     if (/\bmutation\b/.test(source)) {
       const fields = [...source.matchAll(/(?:\w+\s*:\s*)?(\w+)\s*\(\s*input\s*:/g)].map(m => m[1]!)
       if (!fields.length || fields.some(f => !GRAPHQL_WRITE_OK.test(f))) return graphql
