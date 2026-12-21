@@ -42,7 +42,7 @@ Each skill reads what the previous one wrote (Confluence pages, Jira issues) and
 | Drain | Alternates 10 and 11 to a fixed point | agile-sprint-drain |
 | Close | 12 Tech-debt sweep → 13 Closeout → 14 QA validation → 15 Retro, back to 5 | agile-sprint-close |
 
-The same code is reviewed by **three roles**,: the author's self-review ([implement-review](agile-execution/README.md)), an independent PR review ([merge-review-pr](agile-merge-review/README.md)), and a global sprint review ([sprint-closeout](agile-sprint-close/README.md)).
+The same code is reviewed by **three roles**: the author's self-review ([implement-review](agile-execution/README.md)), an independent PR review ([merge-review-pr](agile-merge-review/README.md)), and a global sprint review ([sprint-closeout](agile-sprint-close/README.md)).
 
 ## Requirements
 
@@ -98,7 +98,7 @@ git clone https://github.com/cedricfarinazzo/agile-skills
 cp -r agile-skills/{agile-product,agile-planning,agile-execution,agile-merge-review,agile-sprint-drain,agile-sprint-close,deep-refactor,project-review,session-audit}/skills/* ~/.copilot/skills/
 ```
 
-This copies skills only. Plugin agents and bundled scripts (`agile-8`, `agile-13`, `session-audit`) are not copied, so run phases inline.
+This copies the skills with their bundled scripts (`agile-8`, `agile-13`, `session-audit`), but not the plugin agents, so run phases inline. Skills call the scripts through `${CLAUDE_PLUGIN_ROOT}`; where that is not set, use the path of the copied skill.
 
 ## Contributing
 

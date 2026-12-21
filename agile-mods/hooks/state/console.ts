@@ -317,7 +317,7 @@ function costRows(board: Board, ctx: Ctx, w: number): Row[] {
   const mid = sum.median
   const bw = 8
   for (const r of rows.slice(0, MAX_COST_ROWS)) {
-    const t = board.tickets[r.key]!
+    const t = (board.tickets[r.key] ?? board.carried?.[r.key])!
     const pr = t.pr ? board.prs[t.pr] : undefined
     const now = r.merged ? 'merged' : pr?.state === 'OPEN' && pr.step ? pr.step : phaseOf(t, ctx.live?.[r.key], ctx.now).now
     const fill = Math.max(1, Math.round((r.cost.usd / top) * bw))

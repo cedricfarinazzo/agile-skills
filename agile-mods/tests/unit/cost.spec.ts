@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Glob } from 'bun'
 import { EMPTY, type Board } from '../../hooks/state/board.ts'
-import { AGENT_MODEL, GAP, commandsOf, PRICES, median, modelOf, modelOfId, movedCost, rowsOf, strongTicket, summaryOf, ticketOfText, ticketsOfText, usdOf, withCost, withoutCosts } from '../../hooks/state/cost.ts'
+import { AGENT_MODEL, CACHE_READ, GAP, commandsOf, PRICES, median, modelOf, modelOfId, movedCost, rowsOf, strongTicket, summaryOf, ticketOfText, ticketsOfText, usdOf, withCost, withoutCosts } from '../../hooks/state/cost.ts'
 import { withRun } from '../../hooks/state/flow.ts'
 
 const ROOT = `${import.meta.dir}/../../..`
@@ -16,16 +16,18 @@ const board = (over: Partial<Board> = {}): Board => ({
 })
 
 describe('request dollars', () => {
-  test('tokens at the model price; cache reads a tenth of input, cache writes 1.25 times', () => {
-    expect(usdOf(u(1_000_000), 'opus')).toBeCloseTo(5)
-    expect(usdOf(u(0, 0, 0, 1_000_000), 'sonnet')).toBeCloseTo(15)
-    expect(usdOf(u(0, 1_000_000), 'opus')).toBeCloseTo(0.5)
-    expect(usdOf(u(0, 0, 1_000_000), 'opus')).toBeCloseTo(6.25)
+  test('tokens at the model price; cache reads at the share of input its tier pays, cache writes 1.25 times', () => {
+    expect(usdOf(u(1_000_000), 'opus')).toBeCloseTo(4)
+    expect(usdOf(u(0, 0, 0, 1_000_000), 'sonnet')).toBeCloseTo(10)
+    expect(usdOf(u(0, 1_000_000), 'opus')).toBeCloseTo(0.2)
+    expect(usdOf(u(0, 1_000_000), 'fable')).toBeCloseTo(0.2)
+    expect(usdOf(u(0, 0, 1_000_000), 'opus')).toBeCloseTo(5)
   })
 
   test('the model a request reports wins; an unknown id falls back to the agent file\'s', () => {
     expect(modelOfId('claude-opus-5-5')).toBe('opus')
     expect(modelOfId('claude-haiku-5-5')).toBe('haiku')
+    expect(modelOfId('claude-fable-5-2')).toBe('fable')
     expect(modelOfId('m')).toBeUndefined()
     expect(modelOf('agile-execution:build-implementer')).toBe('opus')
     expect(modelOf('general-purpose')).toBeUndefined()
@@ -41,6 +43,8 @@ describe('request dollars', () => {
     const py = await Bun.file(`${ROOT}/session-audit/skills/session-audit/scripts/session_usage.py`).text()
     const prices = [...py.match(/DEFAULT_PRICES = \{([^}]*)\}/)![1]!.matchAll(/"(\w+)": \(([\d.]+), ([\d.]+)\)/g)].map(m => [m[1], [Number(m[2]), Number(m[3])]])
     expect(PRICES).toEqual(Object.fromEntries(prices))
+    const reads = [...py.match(/CACHE_READ = \{([^}]*)\}/)![1]!.matchAll(/"(\w+)": ([\d.]+)/g)].map(m => [m[1], Number(m[2])])
+    expect(CACHE_READ).toEqual(Object.fromEntries(reads))
   })
 })
 

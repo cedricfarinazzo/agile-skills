@@ -62,7 +62,7 @@ DEFAULT_LINK_TYPE: Final[str] = "relates"
 
 @dataclass(frozen=True)
 class Announcement:
-    """One link a comment CLAIMS was created, and which pattern read it."""
+    """One link a comment CLAIMS was created, or says it failed to create, and which pattern read it."""
 
     to_key: str
     link_type: str
@@ -105,7 +105,10 @@ def _key_pattern(prefix: str) -> str:
 PATTERNS: Final[tuple[tuple[str, str], ...]] = (
     # `Jira link created: relates to PROJ-123.` — the merge train's documented announcement.
     ("skill_bare", r"Jira link created:\s*relates to\s+({key})"),
-    # Same with the run suffix — the postmortem's own variant. Also matched by the
+    # `Jira link failed: relates to PROJ-123 — <reason>.` — the train could not create it. Expected all the
+    # same: this is the link the audit exists to catch.
+    ("skill_failed", r"Jira link failed:\s*relates to\s+({key})"),
+    # Same as `skill_bare` with the run suffix — the postmortem's own variant. Also matched by the
     # pattern above (suffix follows the key); kept as its own NAMED member so a report can say
     # which shape a project actually emits, rather than collapsing them.
     (
@@ -205,7 +208,7 @@ def verify(pairs: Iterable[Pair], reader: Callable[[str], Sequence[Mapping]]) ->
                 pair,
                 ok=hit is not None,
                 link_id=str(hit.get("id")) if hit else None,
-                detail="" if hit else "announced but not found",
+                detail="" if hit else "expected but not found",
             )
         )
     return rows
@@ -280,7 +283,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # reader RAISES rather than answering "no links" — those are different facts, and
     # conflating them is the exact shape `verify`'s docstring forbids ("an unreachable
     # Jira and a missing link must not produce the same row"). Without the raise, every
-    # pair reports `announced but not found` — asserting MISSING when nothing was
+    # pair reports `expected but not found` — asserting MISSING when nothing was
     # checked, the worst case here since a clean offline run would accuse a healthy board.
     sidecar = os.path.splitext(args.comments_json)[0] + ".links.json"
     links_by_key: dict[str, list] = {}

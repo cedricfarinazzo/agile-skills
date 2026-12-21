@@ -46,7 +46,7 @@ A receipt carries proof fields only — plus findings for `review` / `review-len
 
 | Phase | Proof fields | Verify before advancing |
 |-------|--------------|-------------------------|
-| `validate` | score **+ per-criterion breakdown** (all 7, AC/DoD quoted) + `Transitioned: <from> → <to>` | Jira status == `In Progress`; a bare `pass` with no breakdown = not-run |
+| `validate` | criteria met **+ per-criterion breakdown** (all 7, AC/DoD quoted) + `Transitioned: <from> → <to>` | Jira status == `In Progress`; a bare `pass` with no breakdown = not-run |
 | `plan` | AC→test map + files-to-touch | `plan` marker present with a non-empty AC→test map |
 | `implement` | each gate command **+ its real exit code**; AC→test coverage; **a `Mutation:` line naming the defect introduced and the RED count**; **a `repeat:` line** on any intermittent-failure fix; **a `seam:` line** on any diff that adds, renames or drops a field crossing a producer→consumer boundary; (concurrent) tier-deferral note | `git show --stat <branch>` confirms the pushed commits; **AC coverage with no `Mutation:` line = not-run**; a stated `DEFERRED TO CI` / `n/a — <reason>` counts, a silent omission does not. **A race/flake/ordering fix with no `repeat:` count = not-run.** **A boundary-crossing field change whose `seam:` line reddens only the producer's own test = not-run** — re-dispatch for a consumer-side red or a shared artifact |
 | `pr` | PR url + `Test tiers` section in the body + label | `gh pr view --json state,body,labels`; (concurrent) `integration-deferred` present; the **body must cite THIS ticket's key and match this PR's own diff** — a sibling's body (right title, wrong scope claims) = not-run → re-dispatch |
@@ -125,7 +125,7 @@ Escalate **only** on a *critical* decision: **both** hard-to-reverse / high-blas
 
    Run it via `mcp__atlassian__searchJiraIssuesUsingJql` with `fields` including `summary`, `status` and the `story-points-field` id, then **re-verify the invariant per candidate** — drop anything the JQL let through.
 2. **Load each candidate in full** (`mcp__atlassian__getJiraIssue`): summary, description, AC, DoD, technical notes, Specs UI + ADR links, labels, points (`story-points-field`), **`issuelinks`**, and any linked Bugs from a prior QA run.
-3. **Build the dependency graph** from `issuelinks` and topologically sort. Eligible only if every blocker is already `Done` or completes earlier in this run; otherwise **deferred**. A cycle aborts the run.
+3. **Build the dependency graph** from `issuelinks` and topologically sort. Eligible only if every blocker is already `Done` with its PR merged; otherwise **deferred**. A blocker built earlier in this run is only `In Review`, so its dependent waits for the merge train and a later run. A cycle aborts the run.
 4. **Build the rework queue:** `in-review-status-name` tickets on the same board carrying a `🤖 <!-- agile:phase=pr -->` marker. They skip the build phases and go straight to `implement-monitor`.
 5. **No work → stop cleanly.** No open sprint, no/empty board, no eligible ticket, or every remaining ticket deferred with an empty rework queue: emit the Phase 3 report with an empty table and a one-line reason, then end. Never idle, poll, or invent work.
 6. **State the plan, then proceed — no confirmation:**
@@ -135,7 +135,7 @@ Implementation plan — [Sprint N "name" / board "name"]
 
 Eligible (dependency order):
   1. PROJ-31  [summary]  (backend, 3pts)  — no blockers
-  2. PROJ-33  [summary]  (frontend, 5pts) — blocked by PROJ-31 (will clear this run)
+  2. PROJ-33  [summary]  (frontend, 5pts) — no blockers
 
 Deferred (blocked): PROJ-40 — blocked by PROJ-39
 Rework queue (In Review, monitor PR): PROJ-28 — PR #117
@@ -165,13 +165,13 @@ Announce each admission (`══ admit PROJ-34 — 3/3 in flight ══`), creat
 
 For each eligible ticket in dependency order. **Resume first** — never restart a ticket whose earlier phases are done. Detect the resume point from markers, reconcile against the real artifacts, and **trust the artifact** (a phase can crash before or after posting its marker).
 
-1. Read the ticket's Jira comments for the latest `🤖 <!-- agile:phase=<x> -->` marker: none → `validate`; then `plan`, `implement`, `pr`, `review`, transition+monitor; `status_change` → monitor only. Recover the plan body and PR URL from their comments rather than regenerating them.
+1. Read the ticket's Jira comments (`mcp__atlassian__listJiraIssueComments` where `getJiraIssue` returns none) for the latest `🤖 <!-- agile:phase=<x> -->` marker: none → `validate`; then `plan`, `implement`, `pr`, `review`, transition+monitor; `status_change` → monitor only. Recover the plan body and PR URL from their comments rather than regenerating them.
 2. Resume at the earliest phase whose output is genuinely missing: branch missing → `implement`; branch with unpushed work → `implement` (it reuses the branch); commits pushed but no open PR → `pr`; PR open but no `review` marker → `review`; `status_change` marker present → straight to Phase 2.
 3. **Newest marker wins.** With an `implement`/`pr` marker and a later `rework` marker, compare timestamps — a ticket already `In Review` with a newer `rework` marker resumes in Phase 2.
 
 Each sub-skill is idempotent on partial state.
 
-> **Marker format** — each sub-skill posts its own via `mcp__atlassian__addCommentToJiraIssue` (`contentFormat="markdown"`). Never delete a prior marker; the trail is the resume state.
+> **Marker format** — each sub-skill posts its own via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`) (`contentFormat="markdown"`). Never delete a prior marker; the trail is the resume state.
 > ```
 > 🤖 <!-- agile:phase=plan --> **Plan — agile-10-implement — <YYYY-MM-DD>**
 > <phase content>
@@ -179,15 +179,16 @@ Each sub-skill is idempotent on partial state.
 
 **Inline (`concurrency=0`) owes every marker a dispatched run owes** — the marker IS the receipt: post it before advancing, never batched at the end. The merge path closes the trail with `post_merge` (`merge-jira-postmortem`); a ticket at Done with build markers and no `post_merge` was merged outside the train, and the closeout reports it.
 
-**Dispatch each phase to its named agent** (table above), passing the ticket key, the resolved config, and the receipt it must return; verify before advancing. At **every** concurrency: `N>1` parallelises across TICKETS, never by merging phases into one agent; only the `implement` link takes a worktree (pass `mode=concurrent` to `implement-code`). Blocker gate, resume logic, and review gate are unchanged.
+**Dispatch each phase to its named agent** (table above), passing the ticket key, the resolved config, and the receipt it must return; verify before advancing. At **every** concurrency: `N>1` parallelises across TICKETS, never by merging phases into one agent; every phase of a ticket works in that ticket's one worktree (pass `mode=concurrent` to `implement-code`). Blocker gate, resume logic, and review gate are unchanged.
 
 1. **`implement-validate`** (`agile-execution:ticket-validator`) → `out-of-scope` (wrong repo) or `rejected` (under-spec'd → Needs Info) → skip the ticket, continue; `critical-park` → escalate one consolidated question, park, continue; `pass` → proceed.
 2. **`implement-plan`** (`agile-execution:ticket-planner`) → plan + AC→test map (`🤖 plan`).
 3. **`implement-code`** (`agile-execution:build-implementer`) → branch off base, implement, tests, gate green, commit, push (`🤖 implement`).
 4. **`implement-pr`** (`agile-execution:pr-publisher`) → open or update the PR (`🤖 pr`).
 5. **`implement-review`** (`agile-execution:self-reviewer`) → all six lenses from one read, verdict posted to PR + Story (large PR: `review-lens` fan-out first, as above).
-   - **changes requested** → re-invoke `implement-code` with the numbered findings (Critical **and** Minor), then re-review. Loop to **approved**. Cap: >3 cycles without converging → leave the PR open, post a 🤖 blocked comment, skip the ticket.
+   - **changes requested** → re-invoke `implement-code` with the numbered findings (blockers **and** warnings), then re-review. Loop to **approved**. Cap: >3 cycles without converging → leave the PR open, post a 🤖 blocked comment, skip the ticket.
    - **approved** → post `🤖 review`, continue.
+   - **cannot-review** (no PR resolved) → re-dispatch once with the PR number from the `pr` receipt; the same verdict again → post a 🤖 blocked comment, skip the ticket.
 6. **Transition + hand off** (`status_change`): move the Story to `in-review-status-name` and post `🤖 agile:phase=status_change` (2–3 lines, PR link, AC coverage, flagged decisions). Verify via `mcp__atlassian__getJiraIssue` before counting it handed off. **Never `Done`.**
 7. **`git checkout <base-branch>`** before the next ticket, so the next `implement-code` does not branch off this feature branch. **`concurrency≤1` only:** at `N>1` it would mutate the shared checkout — skip it.
 
@@ -207,12 +208,12 @@ The orchestrator removes the per-ticket worktrees (`.claude/worktrees/<ticket-ke
 
 ```bash
 git worktree list --porcelain          # what exists, and which branch each holds
-git branch --merged <base-branch>      # which of those have landed
+gh pr list --state merged --limit 100 --json headRefName,headRefOid  # which have landed (a squash merge never shows in git branch --merged)
 git worktree remove <path>             # merged branch only
 git worktree prune                     # drop stale administrative entries
 ```
 
-Remove **only** worktrees whose branch is merged (an unmerged one is live work). **Never `--force`**: a refusal means something unpushed lives there; report the path. Failure here is a housekeeping item, never a ticket outcome. Pairs with `agile-11-merge-train`'s Phase 4b, which deletes the merged branches.
+Remove **only** worktrees whose branch is merged and whose tip is that PR's `headRefOid` (anything else is live work). **Never `--force`**: a refusal means something unpushed lives there; report the path. Failure here is a housekeeping item, never a ticket outcome. Pairs with `agile-11-merge-train`'s Phase 4b, which deletes the merged branches.
 
 ## Phase 3 — Final report
 
@@ -220,7 +221,7 @@ Remove **only** worktrees whose branch is merged (an unmerged one is live work).
 
 - **Phase 2 ran for this ticket.** Skipped → run it now.
 - **CI is green, or its red is diagnosed.** A red check from this run's own code → loop back into Phase 2. Only a diagnosed unrelated flake (or pending human review) may be reported with the red called out.
-- **Receipt content, not just marker presence.** Re-dispatch any phase whose receipt fails its gate (a bare `validate` score, a `review` Files-read list short of the diff).
+- **Receipt content, not just marker presence.** Re-dispatch any phase whose receipt fails its gate (a bare `validate` total, a `review` Files-read list short of the diff).
 
 ```
 ## Sprint implementation — [Sprint N / board] — [date]

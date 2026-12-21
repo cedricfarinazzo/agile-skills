@@ -88,7 +88,7 @@ Epic: [PROJ-XXX] · Specs UI screen: [direct Confluence anchor] · PRD: FR-XX
 - [ ] Unit tests written and passing
 - [ ] No lint or type errors
 - [ ] PR opened and linked to this Story
-- [ ] Tech Lead review approved
+- [ ] Tech Lead review approved (by a person, after the PR opens: the build reports it pending)
 - [ ] Tested on [staging / local env]
 - [ ] No regressions in related Stories
 - [ ] UI Story: Specs-UI match **shown, not asserted** — an evidence artefact (a screenshot of the

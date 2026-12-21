@@ -49,7 +49,7 @@ This phase does **not** transition the Story — the orchestrator transitions to
 
 ## Marker — mandatory, exact format
 
-Post via `mcp__atlassian__addCommentToJiraIssue` (`contentFormat="markdown"`). The comment **must begin with the literal HTML comment** or resume detection (which greps `🤖 <!-- agile:phase=... -->`) misses it and the phase re-runs. Never delete prior markers.
+Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`) (`contentFormat="markdown"`). The comment **must begin with the literal HTML comment** or resume detection (which greps `🤖 <!-- agile:phase=... -->`) misses it and the phase re-runs. Never delete prior markers.
 
 ```
 🤖 <!-- agile:phase=pr --> **pr — agile-10-implement — <YYYY-MM-DD>**

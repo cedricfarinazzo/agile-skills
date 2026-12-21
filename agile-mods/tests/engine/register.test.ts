@@ -288,7 +288,7 @@ describe('usage through the engine', () => {
 describe('ticket cost through the engine', () => {
   test('a phase agent counts against the ticket its description names; a session agent follows the ticket its calls name', async ($, on) => {
     // 100 input, 900 cache read, 5 output at the opus price
-    const one = (100 * 5 + 900 * 0.5 + 5 * 25) / 1e6
+    const one = (100 * 4 + 900 * 0.2 + 5 * 20) / 1e6
     const w = world(on, {
       agents: [
         { id: 'b1', type: 'agile-execution:build-implementer', description: 'implement VC-3' },
@@ -349,7 +349,7 @@ describe('the cap through the engine: no way round', () => {
   })
 
   test('naming another ticket in a dispatch moves nothing off the ticket the agent works: its first push or Jira write shows it, and all it cost so far moves there', { options: { ticketBudgetUsd: 5 } }, async ($, on) => {
-    const one = (100 * 5 + 900 * 0.5 + 5 * 25) / 1e6
+    const one = (100 * 8 + 900 * 0.2 + 5 * 40) / 1e6
     const w = world(on, { agents: [{ id: 'g1', type: 'general-purpose', description: 'implement VC-4' }], stored: { '/repo:board': capped } })
     await start($)
     await $.tool.call({ tool: 'Skill', skill: 'agile-10-implement' } as never)
@@ -367,7 +367,7 @@ describe('the cap through the engine: no way round', () => {
   })
 
   test('an agent that names no ticket is counted as unattributed, and moves onto the ticket its branch carries', { options: { ticketBudgetUsd: 5 } }, async ($, on) => {
-    const one = (100 * 5 + 900 * 0.5 + 5 * 25) / 1e6
+    const one = (100 * 8 + 900 * 0.2 + 5 * 40) / 1e6
     const near = (x: number, y: number) => Math.abs(x - y) < 1e-9
     const w = world(on, {
       agents: [{ id: 'g1', type: 'general-purpose', description: 'do the work' }],
@@ -408,8 +408,8 @@ describe('the cap through the engine: no way round', () => {
     await step($, 'g1')
     await w.clock.advance(10_000)
     const b = w.stored.get('/repo:board') as Board
-    // 100 input, 900 cache read, 5 output at the opus price
-    expect(Math.abs(b.tickets['VC-4']!.cost!.usd - (100 * 5 + 900 * 0.5 + 5 * 25) / 1e6) < 1e-9).toBe(true)
+    // 100 input, 900 cache read, 5 output at the dearest price
+    expect(Math.abs(b.tickets['VC-4']!.cost!.usd - (100 * 8 + 900 * 0.2 + 5 * 40) / 1e6) < 1e-9).toBe(true)
   })
 })
 

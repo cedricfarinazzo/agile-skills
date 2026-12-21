@@ -52,5 +52,5 @@ K is 3 for PR and CI items and 2 for build tickets.
 
 - Retired items keep their slot; if retired items hold every slot, the drain is STUCK.
 - Starting over the limit (open PRs from an earlier run) admits nothing until `wip < N`; the banner says so.
-- Why a limit: merges are sequential and each moves the base, so every open PR pays a rebase and a fresh CI run per merge ahead of it, O(P²) for P open PRs. A rebase is skipped when provably unnecessary (merged file set disjoint from the PR's, or the exercised subtree byte-identical).
+- Why a limit: merges are sequential and each moves the base, so every open PR pays a rebase and a fresh CI run per merge ahead of it, O(P²) for P open PRs.
 - A ticket reported `blocked (BUDGET)` is retired from the build set while its open PR stays in the merge set.

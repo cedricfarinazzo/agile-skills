@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { EMPTY, actionableOf, applyJira, markerTargets, nextPageOf, applyPrs, applyRuns, ciOf, cloudIdOf, jqlOf, judged, keysOf, laneRows, leftOf, loadBoard, movesOf, observeStart, parkedOf, pruned, pointsFieldOf, projectsOf, runsOf, sampled, stallsOf, stampCosts, withKeys, type Board } from '../../hooks/state/board.ts'
+import { EMPTY, actionableOf, applyJira, markerTargets, nextPageOf, applyPrs, applyRuns, baseBranchOf, ciOf, costOf, cloudIdOf, jqlOf, judged, keysOf, laneRows, leftOf, loadBoard, movesOf, observeStart, parkedOf, pruned, pointsFieldOf, projectsOf, runsOf, sampled, stallsOf, stampCosts, withKeys, type Board } from '../../hooks/state/board.ts'
 
 const SHA = 'c'.repeat(40)
 const T0 = Date.parse('2026-10-01T10:00:00Z')
@@ -80,6 +80,14 @@ describe('gh sync', () => {
     expect(ciOf(undefined).state).toBe('none')
   })
 
+  test('a workflow run on both a push and its pull request: the green one does not hide the red one', () => {
+    const run = (databaseId: number, event: string, conclusion: string, min: number) => ({ databaseId, headSha: SHA, status: 'completed', conclusion, workflowName: 'ci', event, createdAt: at(min) })
+    const b = applyRuns(EMPTY, [run(1, 'push', 'failure', 1), run(2, 'pull_request', 'success', 2)], 0)
+    expect(ciOf(runsOf(b, SHA))).toEqual({ state: 'red', detail: 'ci failure' })
+    // a later run of the same event replaces it
+    expect(ciOf(runsOf(applyRuns(b, [run(3, 'push', 'success', 3)], 0), SHA))).toEqual({ state: 'green' })
+  })
+
   test('PR lanes show the dispatched steps and CI on the head', () => {
     let b = applyPrs(EMPTY, rows.slice(1, 2), 0)
     b = observeStart(b, 'Agent', { subagent_type: 'agile-merge-review:pr-reviewer', description: 'PR #5' })
@@ -150,6 +158,12 @@ describe('Jira sync', () => {
     expect(pruned(openDone, new Set(['NEW-1'])).order).toContain('OLD-3')
   })
 
+  test('config: base-branch, bold or in backquotes; a mention without a value is none', () => {
+    expect(baseBranchOf('- **`base-branch`**: `develop`')).toBe('develop')
+    expect(baseBranchOf('- base-branch: release/2.x')).toBe('release/2.x')
+    expect(baseBranchOf('the base-branch is up to you')).toBeUndefined()
+  })
+
   test('config: the points field and cloudId from AGENTS.md text', () => {
     const config = '## Skill configuration\n- **`cloudId`**: `1a2b3c4d-1111-2222-3333-444455556666`\n- story-points-field: `customfield_10028`'
     expect(cloudIdOf(config)).toBe('1a2b3c4d-1111-2222-3333-444455556666')
@@ -196,6 +210,21 @@ describe('burndown and drain outcome', () => {
     // and so does re-invoking a STUCK one
     const stuck = skill({ ...running, drain: { pass: 2, outcome: 'STUCK' } }, 'agile-sprint-drain', T0 + 6)
     expect(stuck.order).toEqual(['VC-1'])
+  })
+
+  test('a new drain, or a past sprint leaving, does not clear what a ticket cost', () => {
+    const cost = { usd: 6, build: 6, merge: 0, ms: 0, firstAt: 0 }
+    const spent: Board = { ...sprint(['VC-1', 'VC-2']), unattributed: 2 }
+    spent.tickets['VC-1'] = { ...spent.tickets['VC-1']!, cost }
+    const next = skill(spent, 'agile-sprint-drain', T0 + 99)
+    expect(next.order).toEqual([])
+    expect(costOf(next, 'VC-1')).toBe(6)
+    expect(next.unattributed).toBe(2)
+    // back on the board, it has its cost again, counted once
+    const back = withKeys(next, ['VC-1'])
+    expect(back.tickets['VC-1']!.cost).toEqual(cost)
+    expect(back.carried).toEqual({})
+    expect(costOf(pruned(spent, new Set(['VC-2'])), 'VC-1')).toBe(6)
   })
 
   test('DRAINED once Jira answered and nothing is actionable; never from answer text', () => {

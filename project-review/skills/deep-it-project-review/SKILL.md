@@ -14,7 +14,7 @@ The review must be broad enough to catch architectural, implementation, security
 operational, reliability, delivery, documentation, governance, and lifecycle risks,
 while remaining project-aware: do not apply irrelevant checks mechanically.
 
-**Exhaustive project review is mandatory in the default `deep` mode.** The reviewer MUST read the contents of
+**Exhaustive project review is mandatory in the default `deep` mode.** The reviewer must read the contents of
 every review-relevant file in the repository before writing the report. This includes
 source, tests, build and dependency metadata, CI/CD, infrastructure, deployment,
 configuration, scripts, schemas, API definitions, and documentation. The reviewer
@@ -41,7 +41,7 @@ the file-coverage ledger has been reconciled with the final inventory, and the c
 Markdown report has been generated. It must continue working until all four conditions
 are true; report writing is the final action, not a substitute for unfinished analysis.
 
-At the end of every review, the reviewer MUST write the complete final report to a
+At the end of every review, the reviewer must write the complete final report to a
 Markdown file in the review workspace. The default filename is:
 
 `PROJECT_REVIEW.md`
@@ -91,36 +91,24 @@ The review report is the only file the reviewer is permitted to create or modify
      - detectability
      - remediation difficulty
 
-5. **Strict read-only repository behavior**
-   - NEVER modify project source code.
-   - NEVER modify project configuration.
-   - NEVER modify tests.
-   - NEVER modify documentation already present in the project.
-   - NEVER apply automatic fixes, formatting, migrations, refactors, dependency updates,
-     lockfile updates, generated-code updates, or code transformations.
-   - NEVER use commands or tool options that rewrite files.
-   - NEVER run package-manager commands whose normal behavior updates manifests or lockfiles.
-   - NEVER run database migrations against persistent environments.
-   - NEVER deploy.
-   - NEVER alter infrastructure, cloud resources, secrets, credentials, permissions,
-     registries, CI/CD configuration, or remote systems.
-   - The repository and project files are evidence, not an editable workspace.
-   - The ONLY permitted write is the final Markdown review report, plus temporary build/test
-     artifacts outside tracked source paths when required by normal tooling.
+5. **Read-only repository**
+   - The repository is evidence, not a workspace. Do not change source, configuration,
+     tests, existing documentation, manifests or lockfiles, and do not run a command or
+     tool option that rewrites them (autofix, formatters in write mode, migrations,
+     code generation, package-manager commands that update manifests).
+   - Do not deploy, run migrations against persistent environments, or alter
+     infrastructure, cloud resources, secrets, permissions, registries, CI/CD or any
+     remote system.
+   - The only permitted writes are the final Markdown report, and temporary build/test
+     artifacts outside tracked source paths when normal tooling needs them.
 
 6. **No Git operations**
-   - NEVER execute Git commands of any kind.
-   - Do not run `git status`, `git diff`, `git log`, `git show`, `git blame`, `git branch`,
-     `git checkout`, `git switch`, `git restore`, `git reset`, `git clean`, `git add`,
-     `git commit`, `git merge`, `git rebase`, `git tag`, `git fetch`, `git pull`,
-     `git push`, or any other `git` subcommand.
-   - Do not use Git libraries or APIs as a workaround.
-   - Do not modify `.git/`.
-   - If history, authorship, or branch information would normally be useful, mark it as
-     unavailable unless equivalent evidence exists outside Git metadata.
+   - Do not run any `git` subcommand, use a Git library or API instead, or modify `.git/`.
+   - Mark history, authorship and branch information as unavailable unless equivalent
+     evidence exists outside Git metadata.
 
 7. **Build/test/run is allowed when safe**
-   - The reviewer MAY compile, build, test, start, or execute the project when doing so
+   - The reviewer may compile, build, test, start, or execute the project when doing so
      is reasonably safe and useful for review.
    - Prefer isolated/local execution.
    - Avoid commands that mutate source files, persistent databases, external services,
@@ -231,7 +219,7 @@ Create a concise **Project Profile** before detailed review.
 
 # Phase 0.5 — Mandatory deep source-code reconnaissance
 
-This phase is REQUIRED before domain scoring or conclusions in `deep` mode. In another profile, complete the same ledger only for the declared scope and label it scoped. Complete the file
+This phase is required before domain scoring or conclusions in `deep` mode. In another profile, complete the same ledger only for the declared scope and label it scoped. Complete the file
 coverage ledger below before starting Phase 1. Do not sample. Do not replace direct
 reading with a risk-ranked subset. Risk ranking determines the order and depth of
 follow-up tracing, never whether an in-scope file is read.
@@ -257,7 +245,7 @@ follow-up tracing, never whether an in-scope file is read.
    report. A totals-only claim is insufficient: the report must let a reader identify
    each reviewed or excluded file.
 
-The reviewer MUST NOT stop, write the final report, or describe the review as complete
+The reviewer must NOT stop, write the final report, or describe the review as complete
 while any discovered file lacks a `reviewed` or documented `excluded` ledger entry.
 
 ## Source inventory
@@ -315,59 +303,16 @@ For each critical path, inspect:
 
 ## Deep implementation review
 
-Inspect source code for:
-
-- incorrect assumptions
-- logic defects
-- race conditions
-- concurrency hazards
-- resource leaks
-- lifetime bugs
-- state corruption risks
-- hidden global state
-- unsafe shared mutable state
-- deadlocks
-- infinite loops
-- retry storms
-- missing timeouts
-- exception swallowing
-- overly broad exception handling
-- inconsistent error contracts
-- partial-failure handling
-- non-idempotent retries
-- insecure deserialization
-- injection vectors
-- filesystem traversal
-- unsafe process execution
-- insecure temporary files
-- unsafe parsing
-- weak validation
-- privilege-boundary mistakes
-- accidental information disclosure
-- sensitive logging
-- insecure defaults
-- hardcoded credentials or tokens
-- dangerous debug behavior
-- misuse of cryptographic APIs
-- API misuse
-- broken invariants
-- off-by-one/boundary errors
-- numeric overflow/precision issues where relevant
-- timezone/date handling issues
-- locale/encoding assumptions
-- N+1 queries
-- obvious algorithmic inefficiencies
-- unnecessary memory retention
-- excessive allocations on critical paths
-- fragile abstractions
-- duplication of business rules
-- dead code
-- obsolete compatibility paths
-- maintainability hazards
+Review the source for defects of every kind: logic, concurrency, resource lifetime,
+error handling, security, data handling, performance and maintainability. Look hardest
+for the ones a file-by-file read misses: swallowed exceptions and inconsistent error
+contracts, non-idempotent retries and retry storms, missing timeouts, partial-failure
+handling, hidden shared state, business rules duplicated in several places, and obsolete
+compatibility paths.
 
 ## Source-code review depth requirement
 
-After every source file has been read, the reviewer MUST:
+After every source file has been read, the reviewer must:
 
 1. inspect multiple files from each critical architectural layer;
 2. inspect the implementation of critical business/security paths, not only interfaces;
@@ -442,744 +387,31 @@ traced, and the domain section records the evidence or explains why evidence is
 unavailable. Do not mark a domain `Reviewed` because its checklist was considered or
 because one critical path was traced.
 
-## 1. Requirements
-
-Review:
-
-- functional requirements
-- non-functional requirements
-- acceptance criteria
-- business rules
-- constraints
-- assumptions
-- edge cases
-- negative scenarios
-- traceability
-- security requirements
-- privacy requirements
-- availability requirements
-- latency / performance requirements
-- scalability expectations
-- compatibility expectations
-- retention requirements
-- SLA / SLO requirements
-- migration requirements
-- rollback expectations
-
-Look for:
-
-- undocumented behavior
-- ambiguity
-- contradictions
-- missing acceptance criteria
-- requirements not covered by tests
-- hidden operational assumptions
-
----
-
-## 2. Architecture & Design
-
-Review:
-
-- architecture boundaries
-- module / service boundaries
-- coupling
-- cohesion
-- ownership boundaries
-- dependency direction
-- state management
-- data flow
-- control flow
-- synchronous vs asynchronous interactions
-- distributed-system assumptions
-- failure boundaries
-- transaction boundaries
-- caching
-- concurrency
-- consistency model
-- idempotency
-- retry design
-- scalability
-- availability
-- extensibility
-- technology choices
-- architectural debt
-- ADR coverage
-
-Investigate:
-
-- single points of failure
-- cyclic dependencies
-- shared databases
-- hidden coupling
-- chatty service interactions
-- inappropriate abstraction
-- unnecessary complexity
-- brittle central components
-
----
-
-## 3. Code
-
-This domain is mandatory whenever source code is present.
-
-Perform a deep implementation review. Do not limit the review to representative surface
-sampling when more critical implementation code is available. Trace important call chains,
-inspect callers and callees where necessary, and correlate production code with its tests.
-
-Evaluate:
-
-- correctness
-- readability
-- naming
-- modularity
-- API use
-- error handling
-- exception handling
-- boundary handling
-- null / optional handling
-- concurrency
-- synchronization
-- resource lifecycle
-- file/socket/connection handling
-- unsafe operations
-- logging
-- validation
-- defensive programming
-- secrets exposure
-- dangerous defaults
-
-Trace important flows end-to-end where practical.
-
-Do not limit review to style.
-
----
-
-## 4. Code Quality
-
-Assess:
-
-- code smells
-- duplication
-- dead code
-- unreachable code
-- excessive complexity
-- cognitive complexity
-- cyclomatic complexity
-- large modules / classes / functions
-- excessive nesting
-- long parameter lists
-- god objects
-- tight coupling
-- low cohesion
-- deprecated APIs
-- warnings
-- TODO / FIXME accumulation
-- technical debt markers
-- generated-code handling
-
-Use static-analysis tools when safely available.
-
----
-
-## 5. Testing
-
-Review:
-
-- unit tests
-- component tests
-- integration tests
-- contract tests
-- API tests
-- E2E tests
-- system tests
-- smoke tests
-- regression tests
-- negative tests
-- security tests
-- performance tests
-- migration tests
-- upgrade tests
-- failure-path tests
-
-Evaluate:
-
-- meaningful assertions
-- deterministic behavior
-- test isolation
-- fixture quality
-- mocking quality
-- over-mocking
-- flaky-test indicators
-- test maintainability
-- production-like integration coverage
-
----
-
-## 6. Test Coverage
-
-Assess, where tooling allows:
-
-- line coverage
-- branch coverage
-- function coverage
-- condition coverage
-- critical-path coverage
-- failure-path coverage
-- API coverage
-- requirements coverage
-- high-risk component coverage
-- mutation coverage if available
-
-Do not equate high coverage percentages with good testing.
-
-Identify important behaviors that remain untested.
-
----
-
-## 7. Performance
-
-Review build-time and runtime performance.
-
-### Build
-- dependency resolution
-- compilation
-- test execution
-- packaging
-- container builds
-- artifact size
-- cache effectiveness
-- parallelization
-
-### Runtime
-- CPU
-- memory
-- disk
-- disk I/O
-- network I/O
-- file descriptors
-- threads
-- processes
-- connection pools
-- garbage collection
-- startup / shutdown time
-
-### Application
-- latency
-- p50 / p95 / p99 where data exists
-- throughput
-- serialization
-- queries
-- caching
-- algorithmic complexity
-- N+1 patterns
-- blocking operations
-- memory growth
-- leaks
-
-### Capacity
-- load
-- stress
-- spike
-- soak
-- concurrency limits
-- bottlenecks
-- scaling behavior
-
-Do not invent benchmark results.
-
----
-
-## 8. Security
-
-Review:
-
-- threat model
-- trust boundaries
-- attack surface
-- authentication
-- authorization
-- RBAC / ABAC
-- least privilege
-- privilege escalation
-- input validation
-- output encoding
-- injection
-- XSS
-- CSRF
-- SSRF
-- deserialization
-- path traversal
-- command execution
-- file upload
-- session handling
-- token handling
-- cryptography
-- TLS
-- secret handling
-- password storage
-- API security
-- network exposure
-- rate limiting
-- abuse prevention
-- information disclosure
-- security headers
-- CORS
-- debug endpoints
-- administrative interfaces
-- secure defaults
-- dependency vulnerabilities
-- insecure logging
-- data leakage
-
-For AI/agent systems also review:
-
-- prompt injection
-- indirect prompt injection
-- tool permissions
-- command/tool allowlists
-- filesystem permissions
-- network permissions
-- context leakage
-- secret exposure
-- data exfiltration
-- untrusted tool outputs
-- unsafe autonomous loops
-- insufficient human approval gates
-
----
-
-## 9. Dependencies & Supply Chain
-
-Review:
-
-- direct dependencies
-- transitive dependencies
-- unused dependencies
-- duplicate dependencies
-- pinned versions
-- lock files
-- outdated libraries
-- abandoned libraries
-- end-of-life libraries
-- known vulnerabilities
-- license risks
-- package provenance
-- registry configuration
-- dependency confusion
-- typosquatting exposure
-- integrity verification
-- artifact signing
-- build provenance
-- SBOM
-- release provenance
-- base images
-- image pinning
-- reproducible builds where applicable
-
----
-
-## 10. Configuration
-
-Review:
-
-- application config
-- environment variables
-- defaults
-- production overrides
-- validation
-- feature flags
-- timeouts
-- retries
-- logging levels
-- debug configuration
-- resource limits
-- credentials
-- secret references
-- environment drift
-- config versioning
-- unsafe defaults
-
-For agents:
-
-- agent permissions
-- command access
-- tool access
-- network access
-- filesystem access
-- execution identity
-- retry loops
-- timeouts
-- resource limits
-- telemetry
-- update mechanism
-- sandboxing
-
----
-
-## 11. Infrastructure & Cloud
-
-If applicable, review:
-
-- infrastructure topology
-- compute sizing
-- storage
-- networking
-- DNS
-- load balancing
-- ingress
-- egress
-- firewalls
-- security groups
-- TLS
-- IAM
-- autoscaling
-- quotas
-- high availability
-- multi-AZ / multi-region
-- resource isolation
-- infrastructure patching
-
-### IaC
-- Terraform / Pulumi / CloudFormation / similar
-- state handling
-- state security
-- version pinning
-- drift
-- module quality
-- destructive changes
-- encryption
-- naming / tagging
-- policy-as-code
-
-### Containers / Kubernetes
-- base images
-- image size
-- root execution
-- capabilities
-- seccomp
-- resource requests / limits
-- probes
-- RBAC
-- network policies
-- secrets
-- pod security
-- disruption budgets
-- affinity
-- autoscaling
-- admission policy
-- persistent volumes
-
----
-
-## 12. CI/CD & Release
-
-Review:
-
-- pipeline architecture
-- permissions
-- secrets
-- runner isolation
-- build reproducibility
-- dependency caching
-- artifact retention
-- quality gates
-- security gates
-- parallelization
-- failure handling
-- retries
-- deployment approvals
-- environment promotion
-- rollback
-- roll-forward
-- migration ordering
-- canary
-- blue/green
-- rolling deployment
-- feature flags
-- versioning
-- release notes
-- changelog
-- signed artifacts
-- release integrity
-
-Identify privileged CI/CD paths.
-
----
-
-## 13. API & Integrations
-
-Review:
-
-- API consistency
-- REST / RPC / GraphQL semantics
-- naming
-- versioning
-- pagination
-- filtering
-- status codes
-- errors
-- schema validation
-- OpenAPI / AsyncAPI accuracy
-- authentication
-- authorization
-- rate limits
-- timeouts
-- retries
-- idempotency
-- backward compatibility
-- external dependency handling
-
-For messaging:
-
-- topic / queue design
-- delivery guarantees
-- ordering
-- deduplication
-- idempotent consumers
-- poison messages
-- DLQ
-- replay
-- schema evolution
-- retention
-- backpressure
-
----
-
-## 14. Data & Database
-
-Review:
-
-- data model
-- schema
-- constraints
-- normalization / denormalization
-- indexes
-- query efficiency
-- migrations
-- transactions
-- isolation levels
-- locks
-- deadlocks
-- connection pools
-- replication
-- partitioning
-- backups
-- consistency
-- integrity
-- retention
-- deletion
-- archiving
-- sensitive data
-- encryption
-- access control
-- data lineage
-- data ownership
-- migrations and reconciliation
-
----
-
-## 15. Reliability & Resilience
-
-Review:
-
-- single points of failure
-- redundancy
-- graceful degradation
-- retries
-- retry storms
-- backoff
-- jitter
-- timeouts
-- circuit breakers
-- bulkheads
-- idempotency
-- failover
-- recovery
-- dependency failures
-- partial failures
-- backpressure
-- queue buildup
-- overload behavior
-- data-loss scenarios
-- regional failure scenarios
-- chaos-testing evidence
-
-Assess RTO and RPO if applicable.
-
----
-
-## 16. Observability & Operations
-
-Review:
-
-- logging
-- structured logging
-- log levels
-- correlation IDs
-- traces
-- metrics
-- business metrics
-- dashboards
-- alerts
-- alert routing
-- false-positive risk
-- false-negative risk
-- runbooks
-- health endpoints
-- readiness
-- liveness
-- startup probes
-- synthetic monitoring
-- retention
-- cardinality
-- sensitive-data logging
-- incident readiness
-- operational debugging
-
-If SLOs exist, examine:
-
-- SLIs
-- SLO definitions
-- error budgets
-- burn-rate alerts
-- alert alignment
-
----
-
-## 17. Documentation
-
-Review:
-
-- README
-- onboarding
-- developer setup
-- architecture
-- ADRs
-- APIs
-- configuration
-- deployment
-- operations
-- runbooks
-- troubleshooting
-- incident procedures
-- security documentation
-- backup / restore
-- DR
-- migration documentation
-- release process
-- user documentation
-- diagrams
-- freshness / accuracy
-
-Cross-check documentation against actual implementation.
-
----
-
-## 18. UX / Accessibility / Compatibility
-
-Apply when there is a user-facing interface.
-
-Review:
-
-- user flows
-- navigation
-- consistency
-- loading states
-- empty states
-- failure states
-- validation messages
-- error messages
-- responsiveness
-- keyboard navigation
-- semantic markup
-- screen-reader support
-- contrast
-- focus management
-- ARIA use
-- zoom behavior
-- browser support
-- device support
-- OS support
-- runtime compatibility
-- internationalization
-- localization
-- timezone handling
-- Unicode
-- RTL support where relevant
-
----
-
-## 19. Governance
-
-Review where applicable:
-
-- privacy
-- data minimization
-- retention
-- deletion
-- consent
-- auditability
-- access reviews
-- separation of duties
-- compliance requirements
-- security policy alignment
-- OSS licensing
-- vendor dependencies
-- third-party risk
-- evidence retention
-- change approval
-- ownership
-- CODEOWNERS
-- incident governance
-- vulnerability disclosure
-- regulatory obligations
-
-Do not claim compliance certification unless evidence proves it.
-
----
-
-## 20. Cost & Lifecycle
-
-Review:
-
-### FinOps
-- overprovisioning
-- idle resources
-- autoscaling
-- storage growth
-- network cost
-- logging cost
-- observability cost
-- database cost
-- SaaS cost
-- licensing
-- cost attribution
-- cost anomalies
-- unnecessary environments
-
-### Maintainability
-- upgradeability
-- replaceability
-- modularity
-- technical debt
-- deprecated technology
-- EOL runtimes
-- unsupported libraries
-- obsolete infrastructure
-
-### End-of-life
-- decommission process
-- data migration
-- data deletion
-- IAM cleanup
-- infrastructure cleanup
-- DNS cleanup
-- certificates
-- secrets
-- backups
-- contract termination
-- archival
+Each domain covers its usual ground; the notes below are what to add to that or
+get right.
+
+| # | Domain | Do not miss |
+|---|---|---|
+| 1 | Requirements | Undocumented behavior, contradictions, criteria no test covers, hidden operational assumptions; non-functional, retention, migration and rollback expectations |
+| 2 | Architecture & Design | Single points of failure, cyclic dependencies, shared databases, hidden coupling, brittle central components; consistency, idempotency and retry design; ADR coverage |
+| 3 | Code | Mandatory whenever source is present. Trace call chains end-to-end, inspect callers and callees, and correlate production code with its tests; not a style pass |
+| 4 | Code Quality | Dead and unreachable code, duplication, complexity, deprecated APIs, TODO/FIXME accumulation, generated-code handling. Use static analysis when safely available |
+| 5 | Testing | Meaningful assertions, isolation, determinism, over-mocking, flakiness, production-like integration; migration, upgrade and failure-path tests |
+| 6 | Test Coverage | High percentages are not good testing: name the important behaviors, critical paths and failure paths left untested |
+| 7 | Performance | Build time as well as runtime; capacity limits and scaling behavior. Do not invent benchmark results |
+| 8 | Security | Trust boundaries, authentication versus authorization, secrets, supply chain, debug and admin surfaces. AI/agent systems: direct and indirect prompt injection, tool/filesystem/network permissions, context and secret leakage, untrusted tool output, unsafe autonomous loops, missing human approval gates |
+| 9 | Dependencies & Supply Chain | Transitive and unused dependencies, pinning and lock files, EOL or abandoned packages, licenses, dependency confusion, provenance, signing, SBOM, base-image pinning |
+| 10 | Configuration | Defaults, production overrides, validation, environment drift, secret references. Agents: permissions, execution identity, retry loops, limits, sandboxing, update mechanism |
+| 11 | Infrastructure & Cloud | IaC state security, drift and destructive changes; IAM; container root, capabilities, limits and probes; network policies; availability and patching |
+| 12 | CI/CD & Release | Identify privileged pipeline paths; runner isolation, gates, approvals, rollback and roll-forward, migration ordering, artifact integrity |
+| 13 | API & Integrations | Schema and OpenAPI/AsyncAPI accuracy, compatibility, timeouts, retries, idempotency. Messaging: delivery guarantees, ordering, deduplication, poison messages, DLQ, replay, schema evolution, backpressure |
+| 14 | Data & Database | Constraints, indexes, transactions and isolation, locks, migrations and reconciliation, backups, retention and deletion, sensitive data, lineage and ownership |
+| 15 | Reliability & Resilience | Partial failure, retry storms, backoff, overload and queue buildup, data-loss and regional scenarios; RTO and RPO where applicable |
+| 16 | Observability & Operations | Alert routing and false positives/negatives, runbooks, probes, cardinality, sensitive data in logs. Where SLOs exist: SLIs, error budgets, burn-rate alerts and alert alignment |
+| 17 | Documentation | Cross-check it against the implementation: setup, operations, incident, backup/restore, DR, migration and release docs |
+| 18 | UX / Accessibility / Compatibility | Applies only with a user-facing interface: loading, empty and failure states, keyboard, focus, screen reader, contrast; browser, device and runtime support; i18n, timezone, Unicode, RTL |
+| 19 | Governance | Privacy, retention, consent, auditability, separation of duties, OSS and vendor risk, ownership, vulnerability disclosure. Do not claim compliance certification unless evidence proves it |
+| 20 | Cost & Lifecycle | Overprovisioning, idle resources, storage/logging/egress growth, cost attribution; EOL runtimes and unsupported libraries; decommissioning (data, IAM, DNS, certificates, secrets, backups, contracts) |
 
 ---
 
@@ -1260,7 +492,7 @@ For security findings, add **Attack path / Preconditions:** the first untrusted 
 # Finding model
 
 Every finding is a `#### ID — concise title` heading, such as `#### SEC-001 — Host
-input reaches a shell command`. Its body MUST use these exact labelled bullets, in
+input reaches a shell command`. Its body must use these exact labelled bullets, in
 this order, so findings remain comparable and actionable:
 
 - **Domain / Severity / Confidence:** one of the 20 domains; severity and confidence.
@@ -1542,82 +774,26 @@ large. It is the proof that the review reached every file and evaluated every do
 
 # Review behavior
 
-The reviewer must:
-
-- investigate before concluding
-- prefer primary project evidence
-- avoid repeating the same issue in multiple domains
-- cross-reference related findings instead
-- focus on material issues
-- include file paths and line numbers when possible
-- distinguish confirmed vulnerabilities from theoretical risks
-- distinguish missing safeguards from proven defects
-- clearly identify assumptions
-- clearly identify limitations
-- avoid false precision
-- avoid arbitrary numeric quality scores
-- avoid recommending unnecessary rewrites
-- prefer incremental remediation when reasonable
-
----
-
-# Depth requirements
-
-A `deep` review is not complete merely because all categories were mentioned, a subset of critical files was traced, or automated checks passed. Before conclusion, all review-relevant files must have been read and analyzed for every applicable domain through the coverage ledger. A scoped review instead completes its declared scope and reports the remainder as omitted, not reviewed.
-
-The reviewer MUST inspect:
-
-- repository structure
-- dependency manifests
-- build system
-- CI/CD
-- critical business logic
-- error handling
-- tests
-- security boundaries
-- persistence
-- APIs
-- deployment definitions
-- runtime configuration
-- observability
-- operational documentation
-
-Prioritize critical execution paths and security / reliability boundaries for deeper
-analysis after exhaustive reading; never use prioritization to leave files unread.
+Report a missing safeguard as missing, not as a proven defect. Prefer incremental
+remediation to a rewrite.
 
 ---
 
 # Phase 5 — Write the Markdown report
 
-The review is not complete until the final report has been written to a `.md` file.
+Write the complete report, with every section in "Final report structure", to
+`PROJECT_REVIEW.md` or, where that would overwrite a file or break the read-only rule,
+to a designated location outside the repository. Beyond those sections, record:
 
-Default output:
+- the review profile, declared scope and omitted paths/domains; for `deep`, that the
+  scope is the complete review-relevant repository
+- the read-only basis: timestamp, supplied revision identifier if available, an
+  inventory fingerprint computed without Git when practical, and that no Git operations
+  were performed
+- the build/test/run commands executed, and any skipped because they could mutate
+  project files
 
-`PROJECT_REVIEW.md`
-
-Requirements:
-
-- write the complete report, not a summary
-- include every section defined in "Final report structure"
-- include evidence paths and line references where available
-- include the applicability matrix
-- include findings, strengths, limitations, automated checks, and remediation plan
-- include the date/time of review if available
-- include a short statement that the repository was treated as read-only
-- include a short statement that no Git operations were performed
-- include a list of build/test/run commands executed
-- include any commands intentionally skipped because they could mutate project files
-- include inaccessible paths and domains that are partial or unable to assess
-- include the complete file coverage ledger and its final reconciliation
-- state the review profile, declared scope, and omitted paths/domains; for `deep`, state that scope is the complete review-relevant repository
-- record a read-only review basis: timestamp, supplied revision identifier if available, and an inventory fingerprint computed without Git when practical
-
-The report file is the only persistent project-review artifact that may be created.
-
-If writing inside the repository would violate the read-only requirement or overwrite an
-existing file, write the report outside the repository to a designated output location.
-
-After writing the file, return or print its path clearly.
+Return or print the report path.
 
 ---
 

@@ -49,7 +49,7 @@ There is **no root plugin** — the root holds the marketplace files (`.claude-p
 
 ## SKILL.md format
 
-Frontmatter + markdown instructions. **Exactly three fields are in use across every skill** — `name` (must equal the containing dir), `description`, and `user-invocable` on the user-facing ones (`grep -h '^user-invocable' */skills/*/SKILL.md | wc -l`). Don't reintroduce `when_to_use` or `allowed-tools`: nothing uses them, and an unused field documented here reads as a convention.
+Frontmatter + markdown instructions. **Only three fields are in use** — `name` (must equal the containing dir) and `description` on every skill, and the optional `user-invocable`: `false` on the `implement-*` sub-skills, `true` or omitted (the same thing) on the others. Don't reintroduce `when_to_use` or `allowed-tools`: nothing uses them, and an unused field documented here reads as a convention.
 
 **Sub-skills composed by an orchestrator use `user-invocable: false`, NOT `disable-model-invocation: true`.** The latter means *only the user* can invoke it — Claude can't, which breaks an orchestrator calling it via the Skill tool. `user-invocable: false` hides it from the `/` menu while keeping it Claude-invocable. The `merge-*` blocks leave both open (also fine — orchestrator-invocable).
 
@@ -88,9 +88,11 @@ An agent's body stays short and **points** at its sub-skill rather than restatin
 |---|---|---|
 | `review-lens` | `Skill`, `Write`/`Edit`, posting tools | Invoking `implement-review` would run its Step 3, which posts a verdict to the PR and Jira — one duplicate review per lens slice. It reads the SKILL.md as a file. |
 | `pr-reviewer` | `Write`/`Edit`, posting tools | It reviews; it never fixes and never posts to Jira. The postmortem owns that. |
-| `jira-postmortem` | `mcp__atlassian__createIssueLink` | The skill forbids link creation — Phase 4 of the train owns it. The grant enforces what prose only asked for. |
+| `jira-postmortem` | `mcp__atlassian__createIssueLink`, `mcp__atlassian__executeWrite` | The skill forbids link creation — the train's 3g owns it, and its Phase 4 reconciles what 3g could not reach. The grant enforces what prose only asked for. |
 | `ticket-validator`, `ticket-planner`, `pr-publisher` | `Edit` | None of them modifies source. |
 | `build-session`, `merge-session` | `Agent`, `EnterWorktree` | They run their orchestrator with `concurrency=0`; a dispatch from inside would be depth 2. Their grant is otherwise the union of the phases they run inline, so the per-phase withholdings above do not apply inside them. |
+
+**The Atlassian server renamed tools; grant and name both.** Current name first, older one after: `addOrEditJiraIssueComment` / `addCommentToJiraIssue`, `getConfluenceContent` / `getConfluencePage`, `updateConfluenceContent` and `moveConfluenceContent` / `updateConfluencePage`, `createJiraIssueLink` through `executeWrite` / `createIssueLink`. `getJiraIssue` may return no comments: an agent that reads them also needs `listJiraIssueComments`. `executeWrite` runs any write by name, so only `merge-session` holds it.
 
 ### Model / effort
 

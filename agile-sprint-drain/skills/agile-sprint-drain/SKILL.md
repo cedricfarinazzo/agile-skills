@@ -22,7 +22,7 @@ Outer scheduler that removes the human from the implement ↔ merge alternation.
 
 - A sprint is active (Scrum: `openSprints()`; Kanban: on-board, non-backlog).
 - **`agile-execution`** and **`agile-merge-review`** are installed — this skill does nothing if either is absent.
-- The consumer repo's `## Skill configuration` block exists. This skill reads nothing extra — it inherits both orchestrators' config: `cloudId`, the status names, `base-branch`, `max-build-concurrency`, and the lint/test commands.
+- The consumer repo's `## Skill configuration` block exists. This skill adds one key, `session-batch` (default `1`, used by `dispatch=session`), and otherwise inherits both orchestrators' config: `cloudId`, the status names, `base-branch`, `max-build-concurrency`, and the lint/test commands.
 
 **Input:** optional `concurrency=N`, `dispatch=phase|session`, and `max-merges=N` (stop as PAUSED after N merges; absent → unbounded).
 
@@ -38,7 +38,7 @@ Outer scheduler that removes the human from the implement ↔ merge alternation.
 - Starting over the limit (open PRs from an earlier run) admits nothing until `wip < N`; say so in the banner.
 - Resolve the admission limit `N` before normalizing child execution: a positive requested `concurrency=N`, else a positive `max-build-concurrency`, else `1`. An explicit `concurrency=0` selects inline execution with that configured/default positive admission limit. Never use zero as the WIP cap. State both `N` and the execution mode in the first banner.
 
-Why: merges are sequential and each moves the base, so every open PR pays a rebase and a **fresh** CI run per merge ahead of it — O(P²) for P open PRs, shipping nothing sooner. Skip a rebase you can prove unnecessary (merged file set disjoint from the PR's, or the exercised subtree byte-identical between the verified base and the new tip).
+Why: merges are sequential and each moves the base, so every open PR pays a rebase and a **fresh** CI run per merge ahead of it — O(P²) for P open PRs, shipping nothing sooner.
 
 ## Dispatch modes
 
@@ -75,8 +75,8 @@ Each iteration is one **pass**, computed from the live board, never from memory.
          build_count = eligible tickets
 
       2. MERGE QUEUE — open PRs linked to sprint tickets (gh pr list, filtered to
-         this sprint, excluding drafts if your convention does).
-         merge_count = open PRs
+         this sprint). merge_count = open PRs. A draft counts but never runs:
+         retire it HUMAN-BLOCKED ("draft") until someone marks it ready.
 
       2b. IN-FLIGHT — sprint tickets at <in-progress-status-name> with NO open PR
           (a build parked on a critical decision, or left In Progress by a crash).
@@ -103,7 +103,7 @@ Each iteration is one **pass**, computed from the live board, never from memory.
 
       5. merge_torun = open PRs not retired HUMAN-BLOCKED
          if non-empty:
-           call agile-11-merge-train; fold its per-PR outcomes into the LEDGER
+           call agile-11-merge-train with the merge_torun PR numbers; fold its per-PR outcomes into the LEDGER
              phase   → inline via the Skill tool
              session → dispatch a fresh merge-session
            # merges never wait for the build queue to drain
@@ -178,7 +178,7 @@ Every phase discovers work its ticket did not plan for. Two decisions, in order,
 
 **1. Does it belong to this ticket?** It does when the change is incomplete, incorrect or inconsistent without it: the ACs, tests and docs for what it changes, a missed call site, a defect or flake its own change exposes, cleanup beside code it edits. Do it here, even when the PR grows. **Filing a follow-up to avoid work is not an option**; "it is more work" and "it touches more files" are not reasons. Test: would a reviewer accept this ticket as done without it? If not, it is this ticket's work.
 
-**2. Otherwise file it.** Separate work (its own design decision or risk, a different area, independent value) gets a ticket. One ticket per separate piece; never split this ticket's own remainder into several small ones.
+**2. Otherwise file it.** Separate work (its own design decision or risk, a different area, independent value) gets a ticket. One ticket per separate piece; never split this ticket's own remainder into several small ones. Write it ready to build, with at least two falsifiable acceptance criteria and a Definition of Done: `implement-validate` sends a ticket without them back as Needs Info.
 
 **Which backlog?**
 - **The current sprint** — it blocks the sprint goal, it is a must-have, or a human asked for it.

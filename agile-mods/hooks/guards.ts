@@ -2,7 +2,7 @@ import type { Host } from './host.ts'
 import { ciOf, applyRuns, dispatchText, EMPTY, PR_REF } from './state/board.ts'
 import { allow, loadAllowances, offerText, openOf, take3f, takeFix, type Allowance, type Offer } from './state/bypass.ts'
 import { DEFAULTS, type Gate, type GuardConfig } from './state/config.ts'
-import { PUSH_FORM, fixDenial, grantDenial, isFixDispatch, mergeProblems, mergeTargetOf, pushDenial, pushesIn, pushPlanOf, sideDoorDenial, type MergeChecks, type MergeFacts, type Refusal, type Rounds } from './state/guards.ts'
+import { PUSH_FORM, fixDenial, grantDenial, isFixDispatch, mergeFormProblem, mergeProblems, mergeTargetOf, pushDenial, pushesIn, pushPlanOf, sideDoorDenial, type MergeChecks, type MergeFacts, type Refusal, type Rounds } from './state/guards.ts'
 import { CHUNK, addDiffs, addParts, addReads, chunkText, failedIn, howRead, outputLines, parseReads, planChunks, reviewedAt, sameSha, showedDiff, showedFile, truncated, type Change, type Diffs, type How, type Know, type Parts, type Reads, type Spec } from './state/review.ts'
 
 // Guards: the rules the skills state in prose, enforced on the call that would break them.
@@ -31,6 +31,8 @@ const SESSION = /:(build|merge)-session$/
 
 let cwd: string | undefined
 let config: GuardConfig = DEFAULTS
+// the repo's `base-branch`, protected by the push guard beside main and master
+let base: string | undefined
 let trainActive = false
 let loopActive = false
 let reads: Reads = {}
@@ -57,6 +59,11 @@ export async function agentTypeOf(host: Host, id: string): Promise<string | unde
 /** The plugin options, already checked and tightened (config.ts). */
 export function guardsConfigure(next: GuardConfig) {
   config = next
+}
+
+/** The base branch the repo configures. */
+export function guardsBase(branch: string | undefined) {
+  base = branch
 }
 
 /** The open bypasses, none while `allowBypass` is off (stored ones from before are not honoured). */
@@ -305,15 +312,23 @@ export async function guardsCheck(host: Host, tool: string, args: Record<string,
     // read only for a push that names no branch, or HEAD
     const named = !('error' in plan) && plan.refs.length > 0 && !plan.refs.some(r => r.src === 'HEAD' || r.dst === 'HEAD') && !/\bHEAD\b/.test(command)
     const branch = named ? undefined : 'error' in plan || !plan.dir ? await branchOf(host, command) : await host.branch(plan.dir)
-    if (gated(verdict, 'push', 'push', pushDenial(command, branch))) return verdict
+    if (gated(verdict, 'push', 'push', pushDenial(command, branch, base))) return verdict
     if (config.fixRounds) {
       await fixPush(host, command, now, verdict)
       if (verdict.deny) return verdict
     }
   }
 
+  if (!(trainActive || MERGE_AGENT.test(type ?? ''))) return verdict
+  // a merge the gates cannot tie to one PR is held at the strictest of their modes, and nothing can allow it once
+  const form = mergeFormProblem(command)
+  if (form) {
+    const strictest = (['mergePin', 'mergeCi', 'mergeReview'] as const).reduce<Gate>((a, b) => (config.modes[a] === 'enforce' || config.modes[b] === 'off' || (config.modes[a] === 'warn' && config.modes[b] === 'warn') ? a : b), 'mergePin')
+    gated(verdict, strictest, '3f', form)
+    return verdict
+  }
   const target = mergeTargetOf(tool, args)
-  if (!target || !(trainActive || MERGE_AGENT.test(type ?? ''))) return verdict
+  if (!target) return verdict
   const checks: MergeChecks = { mergePin: config.modes.mergePin !== 'off', mergeCi: config.modes.mergeCi !== 'off', mergeReview: config.modes.mergeReview !== 'off' }
   if (!checks.mergePin && !checks.mergeCi && !checks.mergeReview) return verdict
   const facts = await mergeFacts(host, target.pr, checks, SESSION.test(type ?? '') || (!agentId && loopStage.get('') === 'merge'))
@@ -432,7 +447,7 @@ export function guardsPrune(host: Host, now: number, ended: (ticket: string) => 
 
 /** Whether a guard covers this call (a merge, a push, an edit or post): checked from the call alone, for a hook that could not run. */
 export const guardedCall = (tool: string, args: Record<string, unknown>) =>
-  !!mergeTargetOf(tool, args) || (tool === 'Bash' && /\bgit\b.*\bpush\b|\bgh\s+(pr|issue|api)\b/.test(String(args.command ?? ''))) || ['Write', 'Edit', 'NotebookEdit'].includes(tool) || /^mcp__.+__(add|create|update|edit|transition|merge|push|issue_write|pull_request_review_write)/.test(tool)
+  !!mergeTargetOf(tool, args) || (tool === 'Bash' && /\bgit\b.*\bpush\b|\bgh\b.*\b(pr|issue|api)\b/.test(String(args.command ?? ''))) || ['Write', 'Edit', 'NotebookEdit'].includes(tool) || /^mcp__.+__(add|create|update|edit|transition|merge|push|executeWrite|executeDestructive|issue_write|pull_request_review_write)/.test(tool)
 
 /** Whether a loop has started in this session, for the board's refresh. */
 export const loopRunning = () => loopActive

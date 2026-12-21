@@ -295,6 +295,20 @@ describe('merge guard', () => {
     expect(await check({ runsOn: { [SHA]: red } })).toContain('is red (e2e failure)')
   })
 
+  test('a merge with no PR number is refused with nothing to allow once; with every gate off it is not held', async () => {
+    const { host, calls } = fakeHost(github())
+    await guardsBefore(host, ...skill('agile-11-merge-train'), undefined)
+    const command = { command: `gh pr merge --squash --match-head-commit ${SHA}` }
+    const refused = await guardsCheck(host, 'Bash', command, undefined)
+    expect(refused.deny).toContain('by PR number')
+    expect(refused.offer).toBeUndefined()
+    expect(calls).toEqual([])
+    guardsConfigure(configOf({ guardMergePin: 'off', guardMergeCi: 'warn', guardMergeReview: 'off' }).config)
+    expect((await guardsCheck(host, 'Bash', command, undefined)).notes[0]).toMatchObject({ kind: 'warned', rule: '3f' })
+    guardsConfigure(configOf({ guardMergePin: 'off', guardMergeCi: 'off', guardMergeReview: 'off' }).config)
+    expect(await guardsCheck(host, 'Bash', command, undefined)).toEqual({ notes: [] })
+  })
+
   test('a gate whose source does not answer refuses', async () => {
     const check = async (over: Partial<Answers>) => {
       const { host } = fakeHost(github(over))

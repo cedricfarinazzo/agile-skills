@@ -76,10 +76,11 @@ The mod runs only `gh` and `git`, only to read, and calls only the Jira search t
 ## Develop
 
 ```bash
-cd agile-mods && bun test        # unit tests: tests/unit
+# from the repo root
+(cd agile-mods && bun test)      # unit tests: tests/unit
 claude plugin test ./agile-mods  # engine tests: tests/engine
 claude plugin validate ./agile-mods
-bun docs/img/generate.ts         # redraw the pictures after a view changes
+(cd agile-mods && bun docs/img/generate.ts)  # redraw the pictures after a view changes
 claude --plugin-dir ./agile-mods
 ```
 

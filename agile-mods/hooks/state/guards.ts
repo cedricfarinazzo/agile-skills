@@ -21,6 +21,7 @@ const POSTING_MCP = new Set([
   'create_or_update_file',
   'push_files',
   'addCommentToJiraIssue',
+  'addOrEditJiraIssueComment',
   'transitionJiraIssue',
   'editJiraIssue',
   'createJiraIssue',
@@ -29,7 +30,17 @@ const POSTING_MCP = new Set([
   'updateConfluencePage',
   'createConfluenceFooterComment',
   'createConfluenceInlineComment',
+  // the current Atlassian server's names; its execute tools run any write by name
+  'createConfluenceContent',
+  'updateConfluenceContent',
+  'addGraphContext',
+  'executeWrite',
+  'executeDestructive',
 ])
+
+/** Whether a call links two Jira issues, by its own tool or through the Atlassian server's generic ones. */
+const linksIssues = (tool: string, args: Record<string, unknown>) =>
+  ['createIssueLink', 'addGraphContext'].includes(mcpName(tool)) || (/^execute(Write|Destructive)$/.test(mcpName(tool)) && /IssueLink$/.test(str(args.name)))
 
 const mcpName = (tool: string) => tool.match(/^mcp__.+?__(.+)$/)?.[1] ?? ''
 
@@ -190,7 +201,59 @@ const heredocBodies = (command: string) => [...command.matchAll(HEREDOC)].map(m 
 
 export const pushesIn = (command: string) => gitCommandsOf(command).some(c => c === 'push' || c === '?') || hiddenPush(command)
 
-const POSTING_BASH = /\b(gh\s+(pr\s+(comment|review|merge|edit|close|ready)|issue\s+(comment|edit|close|create))|gh\s+api\b[^|;&]*(-X|--method)\s*(POST|PATCH|PUT|DELETE)|git\s+push)\b/
+/** A gh command a line runs: its words after `gh`, without the repo and host options, which are noted. */
+type GhCommand = { words: string[]; repo: boolean }
+
+/**
+ * Every gh command a line could run, read from the words as the shell resolves them: behind a wrapper,
+ * inside `$(…)`, in text or a heredoc another program gets (`bash -c "gh …"`). A message git or gh
+ * takes, and what a print or search program is given, are data.
+ */
+function ghCommandsOf(command: string, depth = 0): GhCommand[] {
+  if (textOnly(command)) return []
+  const found: GhCommand[] = []
+  const body = dataHeredocsOut(command)
+  for (const words of shellWords(withoutHeredocs(body))) {
+    const reads = safeSegment(words, READ_ONLY)
+    const g = words.findIndex(w => /(^|\/)gh$/.test(w))
+    if (g >= 0 && !reads) {
+      const rest: string[] = []
+      let repo = false
+      for (let i = g + 1; i < words.length; i++) {
+        const w = words[i]!
+        if (/^(-R|--repo|--hostname)$/.test(w)) i++
+        else if (!/^(-R\S|--(repo|hostname)=)/.test(w)) {
+          rest.push(w)
+          continue
+        }
+        repo = true
+      }
+      found.push({ words: rest, repo })
+    }
+    if (depth < 3 && !reads && !/(^|\/)(git|gh)$/.test(programOf(words))) {
+      for (const w of words) if (/\s/.test(w) && /\bgh\b/.test(w)) found.push(...ghCommandsOf(w, depth + 1))
+    }
+  }
+  if (depth < 3) {
+    for (const m of withoutHeredocs(body).matchAll(/"[^"]*?\$\(([^()]*)\)[^"]*?"/g)) found.push(...ghCommandsOf(m[1]!, depth + 1))
+    for (const text of heredocBodies(body)) found.push(...ghCommandsOf(text, depth + 1))
+  }
+  return found
+}
+
+const GH_POSTS: Record<string, RegExp> = { pr: /^(comment|review|merge|edit|close|ready)$/, issue: /^(comment|edit|close|create)$/ }
+
+/** Whether a line runs only print and search programs and git commands that are not a push: a push named in what they search is text (`git show … | grep "git push"`). */
+const onlyReads = (command: string) =>
+  shellWords(withoutHeredocs(command)).every(words => safeSegment(words, READ_ONLY) || /(^|\/)git$/.test(programOf(words))) &&
+  !gitCommandsOf(command).some(c => c === 'push' || c === '?')
+
+/** Whether a line posts to GitHub or pushes: a posting gh command, a `gh api` write in any spelling, or a push. */
+const postsIn = (command: string) =>
+  ghCommandsOf(command).some(({ words }) => GH_POSTS[words[0] ?? '']?.test(words[1] ?? '')) ||
+  // a graphql query is sent with fields too: it posts only when it holds a mutation
+  ghApiCalls(command).some(c => (c.endpoint === 'graphql' ? /\bmutation\b/.test(command) : c.writes)) ||
+  (!onlyReads(command) && pushesIn(command))
 
 /**
  * The tool grants CLAUDE.md withholds on purpose, enforced for the agent whose loop makes the call.
@@ -200,12 +263,12 @@ const POSTING_BASH = /\b(gh\s+(pr\s+(comment|review|merge|edit|close|ready)|issu
  */
 export function grantDenial(agentType: string, tool: string, args: Record<string, unknown>): string | undefined {
   const agent = short(agentType)
-  if (agent === 'jira-postmortem' && mcpName(tool) === 'createIssueLink') {
+  if (agent === 'jira-postmortem' && linksIssues(tool, args)) {
     return 'jira-postmortem may not create issue links: agile-11-merge-train links colliding tickets itself.'
   }
   if (agent !== 'review-lens' && agent !== 'pr-reviewer') return undefined
   if (EDITING.has(tool)) return `${agent} reviews and never edits files: report the finding instead.`
-  if (POSTING_MCP.has(mcpName(tool)) || (tool === 'Bash' && POSTING_BASH.test(str(args.command)))) {
+  if (POSTING_MCP.has(mcpName(tool)) || (tool === 'Bash' && postsIn(str(args.command)))) {
     const owner = agent === 'review-lens' ? 'self-reviewer publishes the verdict' : 'the jira-postmortem step posts to Jira'
     return `${agent} never posts to the PR, Jira or Confluence (${owner}): return it in the receipt.`
   }
@@ -220,9 +283,38 @@ export function mergeTargetOf(tool: string, args: Record<string, unknown>): { pr
   if (mcpName(tool) === 'merge_pull_request' && typeof args.pullNumber === 'number') {
     return { pr: args.pullNumber, head: str(args.expectedHeadSha) || undefined }
   }
-  const command = tool === 'Bash' ? str(args.command) : ''
-  const merge = command.match(/\bgh pr merge\s+(\d+)/)
-  return merge ? { pr: Number(merge[1]), head: command.match(/--match-head-commit[=\s]+([0-9a-f]{7,40})\b/)?.[1] } : undefined
+  const merge = tool === 'Bash' ? mergesIn(str(args.command)).find(m => m.pr !== undefined) : undefined
+  return merge ? { pr: merge.pr!, head: merge.head } : undefined
+}
+
+const MERGE_VALUED = /^(-t|--subject|-b|--body|-F|--body-file|-A|--author-email|--match-head-commit)$/
+
+/** Every `gh pr merge` of a line: its PR when a plain number names it, the head it pins, and whether it names a repo. */
+function mergesIn(command: string): { pr?: number; head?: string; repo: boolean }[] {
+  return ghCommandsOf(command).filter(({ words }) => words[0] === 'pr' && words.includes('merge')).map(({ words, repo }) => {
+    let named: string | undefined
+    let head: string | undefined
+    for (let i = words.indexOf('merge') + 1; i < words.length; i++) {
+      const w = words[i]!
+      if (MERGE_VALUED.test(w)) {
+        i++
+        if (w === '--match-head-commit') head = words[i]
+      } else if (w.startsWith('--match-head-commit=')) head = w.slice('--match-head-commit='.length)
+      else if (!w.startsWith('-')) named ??= w
+    }
+    return { ...(named && /^\d+$/.test(named) && { pr: Number(named) }), head: head && /^[0-9a-f]{7,40}$/.test(head) ? head : undefined, repo }
+  })
+}
+
+/**
+ * Why the 3f gates cannot read a line's merge: it names no PR number (gh would merge the branch's own
+ * PR, or one named by URL or branch), names another repo, or merges more than one PR. Such a merge would
+ * otherwise go through with nothing checked.
+ */
+export function mergeFormProblem(command: string): string | undefined {
+  const merges = mergesIn(command)
+  if (!merges.length || (merges.length === 1 && merges[0]!.pr !== undefined && !merges[0]!.repo)) return undefined
+  return 'the 3f gates read one merge per command, by PR number in this repo: gh pr merge <n> --squash --match-head-commit <reviewed sha>, with no URL, branch, variable or --repo.'
 }
 
 /** What the merge guard read itself, at the moment of the merge call. */
@@ -296,8 +388,10 @@ const BASE = /^(main|master)$/
  * without a lease.
  *
  * @param branch the branch checked out where the push runs, for a push that names no refspec
+ * @param base the repo's configured `base-branch`, protected beside main and master
  */
-export function pushDenial(command: string, branch: string | undefined): string | undefined {
+export function pushDenial(command: string, branch: string | undefined, base?: string): string | undefined {
+  const isBase = (b: string) => BASE.test(b) || b === base
   // read twice, from the raw text split at its separators and from the words as the shell resolves them
   // (quotes, escapes, newlines), so neither a quoted `"main"` nor an escaped `m\ain` slips past
   const raw = command.split(/&&|\|\||;|\||\n/).filter(pushesIn).map(p => p.trim().split(/\s+/).map(w => w.replace(/^["']|["']$/g, '')))
@@ -314,7 +408,7 @@ export function pushDenial(command: string, branch: string | undefined): string 
     const refs = words.filter(w => !w.startsWith('-') && !/^\d*[<>&]/.test(w)).slice(1)
     if (refs.some(r => /[$`]/.test(r))) return 'the loop names the branch it pushes: a computed push target ($VAR, $(...)) cannot be checked against main.'
     const targets = refs.map(r => r.replace(/^\+/, '').split(':').at(-1)!.replace(/^refs\/heads\//, '')).map(r => (r === 'HEAD' ? branch ?? r : r))
-    const target = targets.find(t => BASE.test(t)) ?? (!refs.length && branch && BASE.test(branch) ? branch : undefined)
+    const target = targets.find(isBase) ?? (!refs.length && branch && isBase(branch) ? branch : undefined)
     if (target) return `the loop never pushes to ${target}: work lands through a PR and gh pr merge.`
   }
   return undefined

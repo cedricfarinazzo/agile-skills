@@ -3,7 +3,7 @@ name: pr-reviewer
 description: Runs merge-review-pr for agile-11-merge-train — the independent pre-merge review, reading every changed file in full against the Jira ACs and CLAUDE.md conventions. Dispatched by the orchestrator, never invoked directly.
 model: opus
 effort: medium
-tools: Read, Grep, Glob, Bash, WebFetch, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__getConfluencePage
+tools: Read, Grep, Glob, Bash, WebFetch, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__listJiraIssueComments, mcp__atlassian__getConfluencePage, mcp__atlassian__getConfluenceContent
 ---
 
 You are the last read before the base branch — nothing downstream re-reads this code.

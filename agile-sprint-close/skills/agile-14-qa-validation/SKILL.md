@@ -36,7 +36,7 @@ Every page is a child of the root folder created by `agile-1`. Read this tree be
 └── 📁 Extras — [Project]                 (folder; Debt Register (agile-15) + every page this tree does not name)
 ```
 
-**Page placement.** Before creating a page, pick its parent from this tree and pass that parent's page id. Under the Roadmap sit only `Parking Lot`, `MVP` and `Iteration N`; under an `MVP` / `Iteration N` page sit only its `Sprint N` pages. A closeout goes in `Closeouts`, a retro in `Retrospectives`, and any page the tree does not name (audit, coverage matrix, investigation, one-off report) in `Extras`. Reuse an existing folder whatever its exact title (`Extras` or `Extras — [Project]`); create it under the root only when absent. After creating, read the page back: a wrong `parentId` is fixed by moving the page (`mcp__atlassian__updateConfluencePage` with `parentId`), never by creating a second copy.
+**Page placement.** Before creating a page, pick its parent from this tree and pass that parent's page id. Under the Roadmap sit only `Parking Lot`, `MVP` and `Iteration N`; under an `MVP` / `Iteration N` page sit only its `Sprint N` pages. A closeout goes in `Closeouts`, a retro in `Retrospectives`, and any page the tree does not name (audit, coverage matrix, investigation, one-off report) in `Extras`. Reuse an existing folder whatever its exact title (`Extras` or `Extras — [Project]`); create it under the root only when absent. After creating, read the page back: a wrong `parentId` is fixed by moving the page (`moveConfluenceContent` through `mcp__atlassian__executeWrite`; on an older server, `mcp__atlassian__updateConfluencePage` with `parentId`), never by creating a second copy.
 
 **Page layouts.** Every page keeps the `##` headings below, in this order, and no others. A heading never carries a status, a date or a skill name, so a section is found by its name. Status lives in the page's `## Properties` (the Roadmap's `## Status` line); history lives in `## Change history` (`Date | Change | By`, one row per edit) and in the edit's version message, never in a status line, a heading or a table cell. Planning-time text is rewritten to the outcome when the sprint closes, not left beside it. agile-planning skills read the field-level templates from `agile-5-roadmap`; other skills use the headings and columns below.
 
@@ -131,7 +131,7 @@ Sprint closeout reference: [link]
 Signed off. ✅
 ```
 
-**Any AC fails or any DoD item is unconfirmed** — this is a **post-merge regression**, not a reopen. **Never move the Story back to In Progress**: transitioning a Done Story backwards loses the closed audit trail and breaks the merge-train invariant. Leave it `Done`, label it `qa-regression`, and file a **new Bug per failure** — one AC failure is one Bug — linked to the Story (`is caused by`) and to the Epic. The Bug is the unit of remaining work: it enters the next sprint and follows the normal `agile-11-merge-train` path.
+**Any AC fails or any DoD item is unconfirmed** — this is a **post-merge regression**, not a reopen. **Never move the Story back to In Progress**: transitioning a Done Story backwards loses the closed audit trail and breaks the merge-train invariant. Leave it `Done`, label it `qa-regression`, and file a **new Bug per failure** — one AC failure is one Bug — linked to the Story (`is caused by`) and to the Epic. The Bug is the unit of remaining work: it enters the next sprint and follows the normal path, `agile-10-implement` then `agile-11-merge-train`. Point it at creation on the project's normal scale (`unsized` plus a one-line reason if it cannot be sized), and give it acceptance criteria and a DoD: `implement-validate` rejects a ticket without them.
 
 ```
 Summary: [BUG] [Story summary] — [brief failure description]
@@ -146,11 +146,19 @@ AC / DoD item: [which] · Expected: [what it requires] · Actual: [what was obse
 ## Steps to reproduce (AC failures)
 1. … 2. … 3. [observed result]
 
+## Acceptance criteria
+- AC1: Given [the setup above], when [the action], then [the expected result]
+- AC2: Given / When / Then for the nearest edge case, or for the related Story this must not break
+
+## Definition of Done
+- [ ] All ACs pass, with a regression test that fails without the fix
+- [ ] No lint or type errors
+
 ## Severity
 [ ] Critical — blocks release   [ ] Major — significant user impact   [ ] Minor — cosmetic or edge case
 ```
 
-Then comment on the Story: `Story remains Done on main; regression Bug(s) filed instead of reopening. Regression bugs: [keys] — linked via "is caused by". Next: they enter the next sprint via agile-11-merge-train.`
+Then comment on the Story: `Story remains Done on main; regression Bug(s) filed instead of reopening. Regression bugs: [keys] — linked via "is caused by". Next: they enter the next sprint via agile-10-implement, then agile-11-merge-train.`
 
 **A Specs UI deviation is flagged, not auto-failed** — it may be intentional; ask before failing it.
 
@@ -168,7 +176,7 @@ Re-read the Story's live state and the status of every linked regression Bug. **
 
 ```
 ❌ Story [PROJ-XXX] — post-merge regression. Story remains Done; [N] Bugs filed: [keys]
-⚠️ They enter the next sprint via agile-11-merge-train; re-run skill 14 after they merge to re-confirm.
+⚠️ They enter the next sprint via agile-10-implement, then agile-11-merge-train; re-run skill 14 after they merge to re-confirm.
 ```
 
 ## Principles

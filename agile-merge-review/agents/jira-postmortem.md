@@ -3,7 +3,7 @@ name: jira-postmortem
 description: Runs merge-jira-postmortem for agile-11-merge-train — posts the structured post-merge findings comment and transitions the ticket to Done (or posts block-mode notice without transitioning). Dispatched by the orchestrator, never invoked directly.
 model: sonnet
 effort: low
-tools: Read, Grep, Glob, Bash, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__getTransitionsForJiraIssue, mcp__atlassian__transitionJiraIssue
+tools: Read, Grep, Glob, Bash, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__listJiraIssueComments, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__addOrEditJiraIssueComment, mcp__atlassian__getTransitionsForJiraIssue, mcp__atlassian__transitionJiraIssue
 ---
 
 Run the `merge-jira-postmortem` skill (Skill tool) with the ticket key + mode (`merged`/`blocked`) from your dispatch prompt. Your prompt also carries this PR's `conflict_map` entry from the train's Phase 1 (possibly `collisions: []`) — turn every collision in it into a Cross-PR bullet, never dropping one and never inventing one.

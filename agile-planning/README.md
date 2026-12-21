@@ -45,7 +45,8 @@ The Roadmap is an **index**: status line, guiding principle, iterations table, o
 |---|---|
 | `agile-5-roadmap` | Roadmap index, Iteration pages, Decision Log entries, Parking Lot |
 | `agile-9-sprint-planning` | The Sprint page; its row in the Iteration page's `## Sprints` and the Roadmap's `## Progress` |
-| `agile-8-refinement` | The Sprint page's `## Backlog`, never the Iteration page or the index |
+| `agile-6-create-epics` | The `## Epics in scope` table on the MVP or Iteration page |
+| `agile-8-refinement` | Only the points and summary of a Story already in a Sprint page's `## Backlog`; otherwise Jira alone |
 | `agile-15-retro` | Closes the Sprint page and both rollup rows; Working Agreements and Debt Register rows |
 
 **RESTRUCTURE** fixes a tree that drifted (changelogs in status lines, one fact in many places, sprint sections inside giant pages, decisions under several id schemes). It reads every page in full, maps each block to its one home, shows you the plan and the contradictions to decide, archives the old bodies in `Extras`, rewrites the pages, then checks that every ticket key, decision id, link, number and date from the old pages is still present. Any skill that finds a drifted page proposes it.
