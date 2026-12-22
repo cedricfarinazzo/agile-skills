@@ -62,7 +62,7 @@ The project has a single shared Docker Compose stack, so stack access is strictl
 
 - **`concurrency=0` — fully inline.** Every phase runs in the orchestrator's own context via the Skill tool; no `Agent` call at any layer. Same sequence, resume logic, and receipts (written out and checked explicitly). Required when this skill is itself invoked from a dispatched context (dispatch nesting depth is 1).
 - **`concurrency=1` (default) — one ticket at a time**, each phase dispatched to its named agent, no worktree.
-- **`concurrency=N>1` — up to N tickets in flight**, each in its own git worktree, running the same per-phase chain independently. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-10-implement/references/concurrency.md` before the first dispatch: worktree setup, admission control, what is deferred to CI, cleanup. It needs CI to run integration and e2e on pull requests; otherwise use `concurrency=1`.
+- **`concurrency=N>1` — up to N tickets in flight**, each in its own git worktree, running the same per-phase chain independently: one planning, one implementing and one in a fix cycle at the same time is the intended steady state, and a finished ticket frees its slot at once. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-10-implement/references/concurrency.md` before the first dispatch: worktree setup, admission control, what is deferred to CI, cleanup. It needs CI to run integration and e2e on pull requests; otherwise use `concurrency=1`.
 
 **Step down one rung when a mode is unavailable, and say which:** no worktrees → `1`; no agent dispatch (already inside a dispatched context, or no agent tooling) → `0`.
 
