@@ -132,7 +132,7 @@ Inside a loop, `guardSideDoor` keeps every write where the other guards can read
   - on any other server, no snake_case write tool (`create_*`, `update_*`, `delete_*`, `push_*`, `merge_*`, …). This catches a GitHub server registered under another name; Atlassian's camelCase tools are not affected;
   - `push_files`-style tools are refused on any server.
 - **`agile-forge`** (agile-forge's gh for a Forgejo or Gitea server) is read as `gh` everywhere on this page.
-- **A Forgejo server by hand:** its API (`/api/v1`, `repos/`) may be read with a plain curl GET. A write, another program that calls it, and any `fj`, `tea` or `berg` command that is not a read are refused, in quoted text and heredocs too.
+- **A Forgejo server by hand:** a line that names its API (or a GitHub one by address), or `fj`, `tea` or `berg` with a command group, is refused unless every part of it only reads: a `curl` GET with common options, a `view`, `status`, `search` or `list`, and beside them only `jq`, `sort` and the like, `git`, `gh` and print or search programs. Use `agile-forge api` for anything else.
 - **Never:** `gh repo sync`, a merge through `gh api …/pulls/<n>/merge`, a `git` or `gh` word that is not one of their own commands (an alias could hide a push), `gh alias set`, `gh extension`, or a `GIT_CONFIG_*` override.
 
 ### Ticket cap

@@ -748,65 +748,65 @@ const GIT_COMMANDS = new Set(('add am annotate apply archive bisect blame branch
 const GH_COMMANDS = new Set(('agent-task alias api attestation auth browse cache co codespace completion config copilot extension gist gpg-key ' +
   'issue label org pr preview project release repo ruleset run search secret ssh-key status variable workflow help version').split(' '))
 
-const FORGE_CLIENT = /(^|\/)(fj|tea|berg)$/
+// a Forgejo server's other doors: its API called by hand, or another client. What only reads is listed; the rest is refused
+const FORGE_CLIENT = /^(\S*\/)?(fj|tea|berg)$/
 const FORGE_GROUP = /^(prs?|pulls?|issues?|repos?|actions|releases?|branch(es)?|tags?|labels?|api|comments?|org|wiki|webhooks?)$/
-const FORGE_READ = /^(view|search|status|list|ls|tasks|\d+)$/
+const FORGE_READ = /^(view|search|status|list|ls|tasks)$/
+const FORGE_WRITE = /^(merge|create|edit|close|reopen|approve|reject|review|comment|delete|rm|update|dispatch|checkout|add|set)$/
+// programs and shell words that may stand on such a line beside git, gh, cd and the print/search ones: none runs text it is given
+const BESIDE = /^(jq|sort|uniq|cut|tr|sleep|true|false|test|\[|\[\[|for|done|fi|break|)$/
+const LEADS = /^(do|then|else|if|while|until|!)$/
 
-/** Whether a curl call only reads: no method but GET or HEAD, no body, upload or config file, bundled options (`-sXPOST`) included. */
+/** Whether a curl call is a plain read: only the options listed, and addresses the line shows. */
 function curlReads(args: string[]): boolean {
-  let body = false
-  let get = false
   for (let i = 0; i < args.length; i++) {
     const w = args[i]!
-    let method: string | undefined
-    if (/^--(request|config|upload-file|json|form\S*)(=|$)/.test(w)) {
-      if (!w.startsWith('--request')) return false
-      method = w.includes('=') ? w.slice(w.indexOf('=') + 1) : (args[++i] ?? '')
-    } else if (/^--data/.test(w)) body = true
-    else if (w === '--get') get = true
-    else if (/^-[^-]/.test(w)) {
-      for (let k = 1; k < w.length; k++) {
-        const o = w[k]!
-        if (/[TFK]/.test(o)) return false
-        if (o === 'G') get = true
-        else if (o === 'X') method = w.slice(k + 1) || (args[++i] ?? '')
-        else if (o === 'd') body = true
-        // the rest of the word, or the next one, is this option's value
-        else if (/[AbcCDeEhHmoPQrtuUwxyYz]/.test(o) && k === w.length - 1) i++
-        if (/[XdAbcCDeEhHmoPQrtuUwxyYz]/.test(o)) break
-      }
-    }
-    if (method !== undefined && !/^(GET|HEAD)$/.test(method)) return false
+    if (/^\d?>>?$/.test(w)) i++
+    else if (/^\d?>/.test(w) || /^-[sSfLkgiIv]+$/.test(w) || /^--(silent|show-error|fail|location|head|include|compressed)$/.test(w)) continue
+    else if (/^-[sSfLkgiIv]*[Howm]$/.test(w) || /^--(header|output|write-out|max-time|retry)$/.test(w)) {
+      const value = args[++i] ?? ''
+      // a header can carry another method
+      if (/^-\w*H$|^--header$/.test(w) && (/method/i.test(value) || /^[$@]/.test(value))) return false
+    } else if (w.startsWith('-') || !w.includes('/')) return false
   }
-  return !body || get
+  return true
 }
 
-/**
- * A Forgejo server's other doors, read from the words the shell resolves, in text another program
- * runs too: its API called by hand for anything but a plain read, or another client that writes.
- */
-function forgeDoor(command: string, api = /\/api\/v1\b/.test(command.replace(/["'\\]/g, '')) && /\brepos\//.test(command.replace(/["'\\]/g, '')), depth = 0): string | undefined {
+/** Whether another client's command only reads: its group and verb in plain sight, and no writing verb after them. */
+function clientReads(words: string[]): boolean {
+  let i = 1
+  while (/^(-H|--host)$/.test(words[i] ?? '')) i += 2
+  const rest = words.slice(i)
+  if (/^(whoami|version|help|--help|--version)$/.test(rest[0] ?? '')) return rest.length === 1
+  return FORGE_GROUP.test(rest[0] ?? '') && FORGE_READ.test(rest[1] ?? '') && !rest.slice(2).some(w => FORGE_WRITE.test(w) || w.includes('$'))
+}
+
+function forgeDoor(command: string, touched = false, depth = 0): string | undefined {
   if (textOnly(command)) return undefined
   const body = dataHeredocsOut(command)
-  for (const words of shellWords(withoutHeredocs(body))) {
-    if (safeSegment(words, SAFE_PROGRAM)) continue
-    const client = words.findIndex((w, i) => FORGE_CLIENT.test(w) && FORGE_GROUP.test(words[i + 1] ?? ''))
-    if (client >= 0 && !FORGE_READ.test(words.slice(client + 2).find(w => !w.startsWith('-')) ?? 'list')) {
-      return 'the loop writes to a Forgejo server with git push and agile-forge, where the guards read it, not through another client.'
-    }
-    const curl = words.findIndex(w => /(^|\/)curl$/.test(w))
-    const names = words.some(w => /\/api\/v1\b/.test(w) && !/^\w+=/.test(w))
-    if (api && (curl >= 0 ? !curlReads(words.slice(curl + 1)) : names)) {
-      return 'the loop writes to a Forgejo server with git push and agile-forge, where the guards read it. By hand its API is only read, with a plain curl GET.'
-    }
-    if (depth < 4) for (const w of words) {
-      const inner = /\s/.test(w) ? forgeDoor(w, api, depth + 1) : undefined
-      if (inner) return inner
+  const segments = shellWords(withoutHeredocs(body))
+  // a line that also runs a shell can hand it a message back: nothing is text there
+  const runs = segments.some(s => RUNNER.test(programOf(s)))
+  const words = segments.flatMap(s => s.filter((_, k) => runs || !isText(s, k)))
+  const text = [...words, ...heredocBodies(runs ? command : body)].join(' ')
+  const named = text.split(/[\s"'`;&|()=]+/)
+  const api = /\/pulls\/[^\s/]+\/(merge|update)\b/.test(text) || (/\brepos\/[^\s/]+\/[^\s/]/.test(text) && (/:\/\/|\/api\/v1\b/.test(text) || named.some(w => /^(\S*\/)?(curl|wget|https?|xh)$/.test(w))))
+  const client = named.some(w => FORGE_CLIENT.test(w)) && named.some(w => FORGE_GROUP.test(w))
+  if (touched || api || client) {
+    const refused = 'the loop writes to a Forgejo server with git push and agile-forge, where the guards read it. By hand it only reads: a plain curl GET, or a view or list of another client, piped to nothing but jq, sort or a print or search program.'
+    // an address put together from a value that could hold options
+    if (words.some(w => /^\w+=(-|.*\s-)/.test(w))) return refused
+    for (const s of segments) {
+      const from = s.findIndex(w => !LEADS.test(w) && !/^\w+=/.test(w))
+      const own = from < 0 ? [] : s.slice(from)
+      const program = own[0] ?? ''
+      const ok = /^(\S*\/)?curl$/.test(program) ? curlReads(own.slice(1)) : FORGE_CLIENT.test(program) ? clientReads(own) : BESIDE.test(program) || safeSegment(own, SAFE_PROGRAM)
+      if (!ok) return refused
     }
   }
-  if (depth < 4) for (const text of [...substitutionsOf(withoutHeredocs(body)), ...heredocBodies(body)]) {
-    const inner = forgeDoor(text, api, depth + 1)
-    if (inner) return inner
+  if (depth < 4) for (const inner of substitutionsOf(withoutHeredocs(body))) {
+    const found = forgeDoor(inner, touched || api || client, depth + 1)
+    if (found) return found
   }
   return undefined
 }
