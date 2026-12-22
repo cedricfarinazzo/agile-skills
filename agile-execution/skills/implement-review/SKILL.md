@@ -6,11 +6,7 @@ user-invocable: false
 
 # implement_review
 
-## Host execution
-
-**Claude Code:** retain the agent-dispatch and concurrency behavior defined below. **Codex:** use only the inline behavior stated here.
-
-On Codex this sub-skill runs inline under `agile-10-implement` with `concurrency=0`; never spawn or assume a named agent or review-lens subagent. Read all six lenses in one pass, then perform the normal receipt and publication gate.
+**On Codex:** run inline, reading all six lenses in one pass, never dispatching an agent; same receipt and publication gate.
 
 ## Purpose
 

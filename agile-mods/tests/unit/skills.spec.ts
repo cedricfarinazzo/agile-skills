@@ -11,7 +11,8 @@ const ROOT = `${import.meta.dir}/../../..`
 
 async function skillCommands(): Promise<[string, string][]> {
   const found = new Map<string, string>()
-  for await (const file of new Glob('*/skills/*/SKILL.md').scan(ROOT)) {
+  const files = [...new Glob('*/skills/*/SKILL.md').scanSync(ROOT), ...new Glob('*/skills/*/references/*.md').scanSync(ROOT)]
+  for (const file of files) {
     const text = await Bun.file(`${ROOT}/${file}`).text()
     const spans = [...text.matchAll(/`([^`\n]+)`/g)].map(m => m[1]!)
     const fenced = [...text.matchAll(/```(?:bash|sh)?\n([\s\S]*?)```/g)].flatMap(m => m[1]!.split('\n'))

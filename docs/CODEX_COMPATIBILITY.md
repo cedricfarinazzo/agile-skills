@@ -30,9 +30,9 @@ Before a skill performs a write, transition, push, merge, or CI wait, verify onl
 
 Consumer skill inventories cover both `.claude/skills/` and `.agents/skills/`, with Claude listed first.
 
-## Host execution sections
+## Host differences
 
-Each skill whose behavior differs by host (the orchestrators and their sub-skills) places `## Host execution` before `## Purpose`. Skills that differ only by the optional Artifact step state the skip in their body. That section states both contracts explicitly: Claude Code retains its existing named-agent/concurrency behavior; Codex runs inline and does not claim agent or subagent dispatch.
+A skill whose behavior differs by host says so in one line under its title, starting **On Codex:**. Codex runs inline and never claims an agent or subagent dispatch. Skills that differ only by the optional Artifact step state the skip in their body.
 
 ## Release verification
 
@@ -45,7 +45,8 @@ claude plugin validate .
 for plugin in agile-* deep-refactor project-review session-audit; do
   claude plugin validate "$plugin"
 done
-python3 -m pytest agile-sprint-close/skills/agile-13-sprint-closeout/scripts \
+python3 .github/scripts/check-invariants.py
+python3 -m pytest agile-planning/skills/agile-8-refinement/scripts \
   session-audit/skills/session-audit/scripts -q
 ```
 

@@ -1,7 +1,7 @@
 ---
 max_turns: 5
 timeout_seconds: 300
-allowed_tools: [Skill]
+allowed_tools: [Skill, Read]
 runs: 3
 model: sonnet
 ---

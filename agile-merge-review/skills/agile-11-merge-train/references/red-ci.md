@@ -1,0 +1,13 @@
+# Diagnosing a red CI run
+
+- **Isolate by severity.** A gate prints many warnings around the one error that failed it (often under a "N diagnostics not shown" notice). Re-run restricted to error level and diagnose that item.
+- **A SKIPPED job is a symptom.** Jobs downstream of a failed gate report SKIPPED; walk the dependency chain back to the gate that actually failed. Conclude nothing from a skipped job's own status.
+- **"Pre-existing" / "unrelated" / "tooling drift" is a claim needing BASE-BRANCH PROOF** — yours or a subagent's. Run the SAME command on the base branch and compare exit codes; also diff the tool's config/lockfiles (byte-identical config kills the version-drift story). **Filenames in the output being untouched by the diff is not evidence** — a diff routinely trips a whole-tree rule against files it never edited. No comparison → unsupported → re-dispatch.
+- **Flake vs regression, before any rerun** of a failing test not in the diff:
+  1. **Green on a recent `main` run?** Yes → likely PR-introduced contamination. No → pre-existing breakage a rerun will not help.
+  2. **Does the PR add test files the runner collects before the failing one?** Order-dependent contamination (`sys.modules` pollution, env leaks, module-level state) is invisible locally. Run `<runner> <new test file> <failing test file>` — a repro is a real bug.
+  3. **Reachability beats repeat count.** If the source subtree the test exercises is byte-identical to a base branch where it is green, the diff cannot be the cause however often it repeats — classify it environmental and look at load/timing. Only a *reachable* identical repeat means a real failure.
+  4. **Retry timing-sensitive failures on an uncontended runner**; under contention the same timeout reproduces and reads as a real defect.
+  5. **A pass on retry while the base branch is red on the same signature is a flake, not a green.** Merge only with the base-branch run ids and the signature in the `post_merge` comment (`merged on retry; <base> red on <signature>`), and link or file one flake ticket per signature, not per PR. Count these in the report so a rising base red-rate is visible.
+- **Diagnose by WHERE it failed.** A job that dies *before any test runs* — image build, dependency install, stack bring-up, registry `connection reset` / `timeout` / `TLS`, an OOM or disk-full runner — is almost always transient infra; read the failing step's name.
+- **`CANCELLED` is not automatically preemption.** A hung test exhausting wall-clock, or a canceling concurrency group, also reports CANCELLED with downstream jobs SKIPPED. Read the log for `timeout` / `exceeded` / `waiting for` before rerunning.

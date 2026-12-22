@@ -5,11 +5,7 @@ description: "Process every open PR sequentially: rebase → deep review → fix
 
 # agile_11_merge_train
 
-## Host execution
-
-**Claude Code:** retain the agent-dispatch and concurrency behavior defined below. **Codex:** use only the inline behavior stated here.
-
-When loaded by Codex, run every PR phase inline in this context with `concurrency=0`. Never spawn, request, or claim a named agent or subagent; preserve every phase gate, reviewed-sha check, and receipt yourself.
+**On Codex:** run every PR phase inline (`concurrency=0`), never dispatching an agent; same gates, reviewed-sha check and receipts.
 
 ## Purpose
 
@@ -40,10 +36,6 @@ A receipt carries proof fields only — plus findings for `:pr-reviewer`, where 
 **The train is strictly sequential** — each merge moves `main` and the next PR must rebase onto it. Build-side `concurrency` never makes the train parallel.
 
 **Only the mutating steps are ordered.** Phase 0–1 gathering and 3b reviews are read-only (every file read at a sha, never from the working tree), so dispatch several PRs' reviews at once, ahead of their turn. A later 3a rebase does not void one: it lands on 3f's delta re-review.
-
-## Codex adapter
-
-Codex does not discover plugin-local named phase agents. When loaded by Codex, run this phase chain inline (`concurrency=0`); do not promise named-agent dispatch. Keep the existing `.claude/worktrees/` convention.
 
 ## Configuration
 
@@ -161,19 +153,7 @@ Top level: run it as one Bash `run_in_background: true` wait (`## Waiting on CI`
 
 **No-op path (3a returned No-op):** no new run will start. Read the existing run on branch HEAD by id (`gh run view <id> --json status,conclusion,headSha`, two agreeing reads) and verify it still covers the landable tree with `git merge-base --is-ancestor origin/main <run-sha>` — exit 0 → valid, proceed to 3f; exit 1 → contradicts the no-op signal, investigate rather than forcing an empty commit.
 
-**Diagnosing a red run:**
-
-- **Isolate by severity.** A gate prints many warnings around the one error that failed it (often under a "N diagnostics not shown" notice). Re-run restricted to error level and diagnose that item.
-- **A SKIPPED job is a symptom.** Jobs downstream of a failed gate report SKIPPED; walk the dependency chain back to the gate that actually failed. Conclude nothing from a skipped job's own status.
-- **"Pre-existing" / "unrelated" / "tooling drift" is a claim needing BASE-BRANCH PROOF** — yours or a subagent's. Run the SAME command on the base branch and compare exit codes; also diff the tool's config/lockfiles (byte-identical config kills the version-drift story). **Filenames in the output being untouched by the diff is not evidence** — a diff routinely trips a whole-tree rule against files it never edited. No comparison → unsupported → re-dispatch.
-- **Flake vs regression, before any rerun** of a failing test not in the diff:
-  1. **Green on a recent `main` run?** Yes → likely PR-introduced contamination. No → pre-existing breakage a rerun will not help.
-  2. **Does the PR add test files the runner collects before the failing one?** Order-dependent contamination (`sys.modules` pollution, env leaks, module-level state) is invisible locally. Run `<runner> <new test file> <failing test file>` — a repro is a real bug.
-  3. **Reachability beats repeat count.** If the source subtree the test exercises is byte-identical to a base branch where it is green, the diff cannot be the cause however often it repeats — classify it environmental and look at load/timing. Only a *reachable* identical repeat means a real failure.
-  4. **Retry timing-sensitive failures on an uncontended runner**; under contention the same timeout reproduces and reads as a real defect.
-  5. **A pass on retry while the base branch is red on the same signature is a flake, not a green.** Merge only with the base-branch run ids and the signature in the `post_merge` comment (`merged on retry; <base> red on <signature>`), and link or file one flake ticket per signature, not per PR. Count these in the report so a rising base red-rate is visible.
-- **Diagnose by WHERE it failed.** A job that dies *before any test runs* — image build, dependency install, stack bring-up, registry `connection reset` / `timeout` / `TLS`, an OOM or disk-full runner — is almost always transient infra; read the failing step's name.
-- **`CANCELLED` is not automatically preemption.** A hung test exhausting wall-clock, or a canceling concurrency group, also reports CANCELLED with downstream jobs SKIPPED. Read the log for `timeout` / `exceeded` / `waiting for` before rerunning.
+**A red run is diagnosed before any rerun: read `${CLAUDE_PLUGIN_ROOT}/skills/agile-11-merge-train/references/red-ci.md`.** Two rules hold always: a SKIPPED job points back to the gate that failed, and "pre-existing", "unrelated" or "tooling drift" needs the same command run on the base branch.
 
 ### 3f. Merge
 
@@ -203,7 +183,7 @@ Dispatch to `agile-merge-review:jira-postmortem` — mandatory even at 0 issues.
   # older servers: mcp__atlassian__createIssueLink(cloudId, inwardIssue, outwardIssue, type="Relates")
   ```
 
-  Read the ticket's `issuelinks` first and skip a pair already linked. Then append a one-line confirmation to the postmortem on **each** side (`Jira link created: relates to ABC-2.`), or `Jira link failed: relates to ABC-2 — <reason>.` if the call failed: the closeout audit reads both lines.
+  Read the ticket's `issuelinks` first and skip a pair already linked. Then append a one-line confirmation to the postmortem on **each** side (`Jira link created: relates to ABC-2.`), or `Jira link failed: relates to ABC-2 — <reason>.` if the call failed: the closeout looks for that line.
 - **Verify the receipt:** the posted comment id + a `done`-category status via `mcp__atlassian__getJiraIssue`, and the `collisions recorded:` echo matching what you passed. An entry with collisions whose receipt echoes `none` → re-dispatch.
 - A warranted follow-up ticket goes in the report — do not auto-create.
 
