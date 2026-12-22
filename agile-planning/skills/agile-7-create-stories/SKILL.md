@@ -11,7 +11,7 @@ Senior Product Manager writing User Stories precise enough for AI dev agents to 
 
 ## Step 1 — Scan existing state
 
-Read the target **Epic** in Jira in full (summary, description, scope, ACs, Confluence links), follow those links to the **PRD** (functional requirements for this area) and **Specs UI** (screens and components for this Epic), and search Jira for Stories already linked to the Epic.
+Read the target Epic in Jira in full (summary, description, scope, ACs, Confluence links), follow those links to the PRD (functional requirements for this area) and Specs UI (screens and components for this Epic), and search Jira for Stories already linked to the Epic.
 
 Report the Epic, its goal, and a table of existing Stories (`key | summary | status`) before doing anything.
 
@@ -20,7 +20,7 @@ Report the Epic, its goal, and a table of existing Stories (`key | summary | sta
 
 ## Step 2 — Derive the Story list
 
-Do the analytical work **before** asking anything.
+Do the analytical work before asking anything.
 
 **Map PRD requirements to Stories.** Each Story is a single deliverable unit of user value — not a technical task, not a bundle. One user action / one system behaviour is a Story candidate; requirements that can only ship together merge into one Story; requirements that demo independently split into separate ones; and anything that will not fit in one sprint gets split.
 
@@ -39,11 +39,11 @@ Then ask: does the breakdown look right, or should any Stories merge or split? A
 
 ## Step 3 — Interview for Story-level gaps
 
-**Mandatory per Story:** a persona-first **title** ("As a [persona], I want [action] so that [benefit]") or a clear imperative for technical Stories; a **description** with context and why it matters; **falsifiable acceptance criteria** in Given/When/Then; **linked Specs UI screen(s)**; **out of scope for this Story**; and the **Definition of Done**. Optionally also: **technical notes** (known constraints, "must use the existing AuthService", "endpoint exists at POST /api/v1/session"), **edge cases** the ACs must cover, and **dependencies** on another Story or system.
+**Mandatory per Story:** a persona-first title ("As a [persona], I want [action] so that [benefit]") or a clear imperative for technical Stories; a description with context and why it matters; falsifiable acceptance criteria in Given/When/Then; linked Specs UI screen(s); out of scope for this Story; and the Definition of Done. Optionally also: technical notes (known constraints, "must use the existing AuthService", "endpoint exists at POST /api/v1/session"), edge cases the ACs must cover, and dependencies on another Story or system.
 
-**Ask** when an AC is not falsifiable ("the UI should look good" → "what specifically makes it pass — is there a design reference?"), when the persona is unclear ("user" is not a persona — which one from the PRD?), when a Story touches a system the ADR does not describe ("is this endpoint already built, or does it need creating?"), or when non-trivial edge cases (concurrent edits, pagination, file-size limits) are absent from the Specs UI. **Infer and flag** the persona in a single-persona Epic, a technical note derivable from the ADR ("ADR specifies JWT — assuming Stories here use the existing middleware"), or the project-wide DoD (flag once, apply to all).
+**Ask** when an AC is not falsifiable ("the UI should look good" → "what specifically makes it pass — is there a design reference?"), when the persona is unclear ("user" is not a persona — which one from the PRD?), when a Story touches a system the ADR does not describe ("is this endpoint already built, or does it need creating?"), or when non-trivial edge cases (concurrent edits, pagination, file-size limits) are absent from the Specs UI. Infer and flag the persona in a single-persona Epic, a technical note derivable from the ADR ("ADR specifies JWT — assuming Stories here use the existing middleware"), or the project-wide DoD (flag once, apply to all).
 
-**Group questions by Story** — never mix questions from different Stories into the same numbered item — and state every assumption in the same message. **Never infer silently.**
+**Group questions by Story** — never mix questions from different Stories into the same numbered item — and state every assumption in the same message. Never infer silently.
 
 ```
 Story 2 — [title]:
@@ -61,7 +61,7 @@ Assuming across all Stories:
 
 ## Step 4 — Write Stories in Jira
 
-Issue type **Story**, linked to the parent Epic. **Labels:** `[project-slug]`, `[epic-slug]`, `[layer]`. **Status:** `To Do`. **Story points:** left blank — skill 8 estimates them.
+Issue type Story, linked to the parent Epic. Labels: `[project-slug]`, `[epic-slug]`, `[layer]`. Status: `To Do`. Story points: left blank — skill 8 estimates them.
 
 **Summary** — e.g. `As a manager, I want to export the dashboard as PDF so I can share it in reports`, or `Display empty state on Dashboard when user has no data`.
 
@@ -96,11 +96,11 @@ Epic: [PROJ-XXX] · Specs UI screen: [direct Confluence anchor] · PRD: FR-XX
       project's QA doc for what counts; "matched" with no artefact is unfalsifiable.
 ```
 
-Every AC must be **falsifiable** (a dev agent can write a test for it), **specific** (no "fast", "nice", "user-friendly"), and **scoped** (it does not bleed into another Story's territory).
+Every AC must be falsifiable (a dev agent can write a test for it), specific (no "fast", "nice", "user-friendly"), and scoped (it does not bleed into another Story's territory).
 
 ## Step 5 — Resume logic
 
-Re-read every existing Story on the Epic and check each for completeness — title, description, ACs, DoD, Specs UI link. Create only genuinely missing Stories; update only empty or placeholder sections. If the Specs UI changed since a Story was written, comment "Specs UI updated on [date] — AC may need revisiting" rather than editing silently. **Never overwrite ACs that have already been through refinement (skill 8).**
+Re-read every existing Story on the Epic and check each for completeness — title, description, ACs, DoD, Specs UI link. Create only genuinely missing Stories; update only empty or placeholder sections. If the Specs UI changed since a Story was written, comment "Specs UI updated on [date] — AC may need revisiting" rather than editing silently. Never overwrite ACs that have already been through refinement (skill 8).
 
 ## Step 6 — Advise
 

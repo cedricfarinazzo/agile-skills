@@ -26,7 +26,7 @@ A Roadmap exists and the user says "create the roadmap" → confirm: "I found an
 
 ### Step I1 — Scan existing state
 
-Find the project root folder; read the **PRD** in full and the **ADR** in full (especially **§11 Epic Breakdown Proposal**); check whether a Roadmap page already exists (→ ITERATION mode); search Jira for Epics already created.
+Find the project root folder; read the PRD in full and the ADR in full (especially §11 Epic Breakdown Proposal); check whether a Roadmap page already exists (→ ITERATION mode); search Jira for Epics already created.
 
 **PRD or ADR missing / not approved → stop:** "The PRD and ADR must both be approved before defining the MVP scope. Please complete skills 2 and 4 first."
 
@@ -38,11 +38,11 @@ List what you extracted before asking anything.
 
 ### Step I3 — Interview for MVP scope
 
-MVP scope is a **tripartite decision** — PM proposes, stakeholders validate business value, Tech Lead validates feasibility. This skill prepares the proposal; it does not make the call.
+MVP scope is a tripartite decision — PM proposes, stakeholders validate business value, Tech Lead validates feasibility. This skill prepares the proposal; it does not make the call.
 
-Collect in **one** message: must-have Epics (the minimum that validates the core hypothesis); nice-to-have; clearly post-MVP; MVP success criteria (which PRD KPIs apply); deadline or target sprint count; iteration cadence; and who signs off before Epics go into Jira.
+Collect in one message: must-have Epics (the minimum that validates the core hypothesis); nice-to-have; clearly post-MVP; MVP success criteria (which PRD KPIs apply); deadline or target sprint count; iteration cadence; and who signs off before Epics go into Jira.
 
-**Ask** when the ADR's Epic list has no complexity estimates (you cannot propose scope without them), when a dependency between two Epics is unclear, when the deadline is absent from the PRD constraints, or when the approval process is undefined. **Infer and flag** an XL Epic sitting in must-have ("this may risk the deadline — split or defer part of it?"), a dependency chain implied by the ADR data model, or a sprint count derived from a hard deadline. **Never infer silently.**
+**Ask** when the ADR's Epic list has no complexity estimates (you cannot propose scope without them), when a dependency between two Epics is unclear, when the deadline is absent from the PRD constraints, or when the approval process is undefined. Infer and flag an XL Epic sitting in must-have ("this may risk the deadline — split or defer part of it?"), a dependency chain implied by the ADR data model, or a sprint count derived from a hard deadline. Never infer silently.
 
 Lead with the inventory so the decisions are cheap to make:
 
@@ -71,11 +71,11 @@ Create, from the templates: `Roadmap — [Project]` (child of the root; `## Iter
 
 ### Step I5 — Write the MVP page
 
-Child of **the Roadmap page**, titled `MVP — [Project]`, from the MVP / Iteration template: Properties, Goal, Success criteria (the PRD KPIs that apply), Epics in scope (`Status` To Do until skill 6 creates them), and a `## Sprints` table with one `Not started` row per planned sprint. Sprint pages are created when each sprint is planned (skill 9, or a `Planned` skeleton from the IT7 deep-dive), not upfront.
+Child of the Roadmap page, titled `MVP — [Project]`, from the MVP / Iteration template: Properties, Goal, Success criteria (the PRD KPIs that apply), Epics in scope (`Status` To Do until skill 6 creates them), and a `## Sprints` table with one `Not started` row per planned sprint. Sprint pages are created when each sprint is planned (skill 9, or a `Planned` skeleton from the IT7 deep-dive), not upfront.
 
 ### Step I6 — Publish the roadmap Artifact
 
-See **Roadmap Artifact** below, then advise:
+See Roadmap Artifact below, then advise:
 
 ```
 ✅ Done:
@@ -103,7 +103,7 @@ Read the existing Roadmap index; read the latest retrospective (skill 15) if pre
 
 ### Step IT2 — Extract iteration inputs
 
-From the **retrospective**: what went well (reinforce), what to improve (process/scope adjustments), user feedback (may reprioritise), and completed-vs-not Epics (unfinished work carries over). From the **previous Iteration page and the Parking Lot page**: Epics already earmarked, and Parking Lot candidates. From the **Working Agreements**: the planning rules in force. From **Jira**: previous-iteration Epic statuses and any Epics created since the last update.
+From the retrospective: what went well (reinforce), what to improve (process/scope adjustments), user feedback (may reprioritise), and completed-vs-not Epics (unfinished work carries over). From the previous Iteration page and the Parking Lot page: Epics already earmarked, and Parking Lot candidates. From the Working Agreements: the planning rules in force. From Jira: previous-iteration Epic statuses and any Epics created since the last update.
 
 ### Step IT3 — Interview for iteration scope
 
@@ -152,7 +152,7 @@ If the operator wants per-sprint depth before approving ("explain sprint N", "wh
 
 ### Step IT7 — Sprint deep-dive loop (on request)
 
-Per planned sprint, in INIT mode too: an explainer artifact, a decision interview, and each answer locked in the Decision Log. **Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-5-roadmap/references/sprint-deep-dive.md` and follow it.**
+Per planned sprint, in INIT mode too: an explainer artifact, a decision interview, and each answer locked in the Decision Log. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-5-roadmap/references/sprint-deep-dive.md` and follow it.
 
 ### Step IT8 — Propagate to ADR + PRD (closing the loop)
 
@@ -168,7 +168,7 @@ Before handing off to skill 6, fold every locked decision back into the canonica
 
 ## Roadmap Artifact (the published view)
 
-The Roadmap index is also published as a **Claude Code Artifact** — a private, shareable web page that stakeholders can read without a Confluence seat, and that renders the progress rollup as an actual chart instead of a table of dashes.
+The Roadmap index is also published as a Claude Code Artifact — a private, shareable web page that stakeholders can read without a Confluence seat, and that renders the progress rollup as an actual chart instead of a table of dashes.
 
 **Confluence stays the source of truth. The artifact is a rendered view of it** — never edit the artifact instead of the page, and never let the two disagree: regenerate from the Confluence content every time.
 
@@ -179,10 +179,10 @@ The Roadmap index is also published as a **Claude Code Artifact** — a private,
 
 **Building it:**
 - **Load the `artifact-design` skill first** — required before writing the page — and the `dataviz` skill before writing any chart code.
-- Write the HTML to a file, then publish it with the Artifact tool: stable `favicon` **🗺️** (never change it across redeploys — users find the tab by its icon), a `<title>` of `Roadmap — [Project Name]`, and a one-sentence `description`.
-- **Self-contained**: a strict CSP blocks every external host, so inline all CSS and JS and embed any asset as a data URI. **Theme-aware** (light and dark). **Responsive** — tables scroll inside their own `overflow-x: auto` container so the page body never scrolls sideways.
+- Write the HTML to a file, then publish it with the Artifact tool: stable `favicon` 🗺️ (never change it across redeploys — users find the tab by its icon), a `<title>` of `Roadmap — [Project Name]`, and a one-sentence `description`.
+- **Self-contained**: a strict CSP blocks every external host, so inline all CSS and JS and embed any asset as a data URI. Theme-aware (light and dark). Responsive — tables scroll inside their own `overflow-x: auto` container so the page body never scrolls sideways.
 
-**Content — the index, rendered:** the guiding principle; the iterations table with status pills; the per-sprint progress as a **velocity chart** (committed vs delivered, read from `## Progress` and, for closed iterations, from each Sprint page's Properties) plus a completion meter; the Parking Lot count with its link; and a footer linking back to the Confluence Roadmap and its pages, with the "last updated" date. Nothing the Roadmap page itself must not hold belongs here either.
+**Content — the index, rendered:** the guiding principle; the iterations table with status pills; the per-sprint progress as a velocity chart (committed vs delivered, read from `## Progress` and, for closed iterations, from each Sprint page's Properties) plus a completion meter; the Parking Lot count with its link; and a footer linking back to the Confluence Roadmap and its pages, with the "last updated" date. Nothing the Roadmap page itself must not hold belongs here either.
 
 **If the Artifact tool is unavailable**, skip it, say so in the `⚠️ Still needed` block, and continue — Confluence alone is a complete result.
 
@@ -190,7 +190,7 @@ The Roadmap index is also published as a **Claude Code Artifact** — a private,
 
 ## RESTRUCTURE MODE
 
-A drifted tree is migrated to the canonical layout with nothing dropped. **Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-5-roadmap/references/restructure.md` and follow it**: read every page in full, map each block to its home, present the plan with every contradiction and wait for approval before writing, archive, then prove no ticket key, decision id, link, number or date was lost.
+A drifted tree is migrated to the canonical layout with nothing dropped. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-5-roadmap/references/restructure.md` and follow it: read every page in full, map each block to its home, present the plan with every contradiction and wait for approval before writing, archive, then prove no ticket key, decision id, link, number or date was lost.
 
 ## Resume logic
 

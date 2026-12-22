@@ -13,7 +13,7 @@ Product Manager + Tech Lead structuring work in Jira so it is ready for Story wr
 
 ## Step 1 — Scan existing state
 
-Read the **Roadmap index** to find the current iteration, then open its `MVP — [Project]` / `Iteration N — [Project]` child page and read the **Epics in scope** table there — the index itself only links to it. Read **ADR §11** for complexity estimates and dependencies. Search Jira for Epics already created (by name, label, or Confluence link), and for each Epic in scope determine whether it exists and, if so, its current state.
+Read the Roadmap index to find the current iteration, then open its `MVP — [Project]` / `Iteration N — [Project]` child page and read the Epics in scope table there — the index itself only links to it. Read ADR §11 for complexity estimates and dependencies. Search Jira for Epics already created (by name, label, or Confluence link), and for each Epic in scope determine whether it exists and, if so, its current state.
 
 Report before doing anything, then ask "Shall I proceed with this plan?":
 
@@ -30,15 +30,15 @@ Epic status for [Project Name]:
 
 ## Step 2 — Interview for Epic-level clarity
 
-Per Epic to create or update: a short action-oriented **name** devs will recognise ("User Authentication", "Dashboard MVP"); a one-sentence **goal** naming the user problem it solves; the **scope boundary**, in and out, which is what stops scope creep at Story-writing time; **Epic-level acceptance criteria** (high level — Stories carry the detail); **dependencies** on other Epics or external systems; the **owning team**; and **labels** for filtering.
+Per Epic to create or update: a short action-oriented name devs will recognise ("User Authentication", "Dashboard MVP"); a one-sentence goal naming the user problem it solves; the scope boundary, in and out, which is what stops scope creep at Story-writing time; Epic-level acceptance criteria (high level — Stories carry the detail); dependencies on other Epics or external systems; the owning team; and labels for filtering.
 
-**Ask** when a name from the ADR is too vague to be a Jira card ("Auth stuff"), when two Epics have a blurry boundary ("User Profile" vs "Account Settings" — "where does one end and the other begin?"), when ownership is unspecified, or when an Epic has an implicit dependency nobody listed. **Infer and flag** a goal derivable from a detailed ADR description, a dependency obvious from the ADR data model ("Notifications requires the User model from Auth"), or labels implied by the Roadmap section (an MVP Epic → label `mvp`).
+**Ask** when a name from the ADR is too vague to be a Jira card ("Auth stuff"), when two Epics have a blurry boundary ("User Profile" vs "Account Settings" — "where does one end and the other begin?"), when ownership is unspecified, or when an Epic has an implicit dependency nobody listed. Infer and flag a goal derivable from a detailed ADR description, a dependency obvious from the ADR data model ("Notifications requires the User model from Auth"), or labels implied by the Roadmap section (an MVP Epic → label `mvp`).
 
-**Only ask about the genuinely unclear Epics** — never re-ask for ones the ADR already defines well. All questions in one message, every assumption stated. **Never infer silently.**
+**Only ask about the genuinely unclear Epics** — never re-ask for ones the ADR already defines well. All questions in one message, every assumption stated. Never infer silently.
 
 ## Step 3 — Create or update Epics in Jira
 
-**Summary:** `[Epic name] — [Project Name]`. **Labels:** `[project-slug]`, `[iteration]`, `[layer]`. **Status:** `To Do`. **Assignee:** the owning team or person when known.
+**Summary:** `[Epic name] — [Project Name]`. Labels: `[project-slug]`, `[iteration]`, `[layer]`. Status: `To Do`. Assignee: the owning team or person when known.
 
 ```
 ## Goal
@@ -65,7 +65,7 @@ Roadmap · PRD · ADR · Specs UI (Confluence links)
 
 ## Step 4 — Update the MVP/Iteration page
 
-Update the `## Epics in scope` table on the current `MVP` / `Iteration N` page — **not** the Roadmap index, since epic-level detail lives on the iteration page:
+Update the `## Epics in scope` table on the current `MVP` / `Iteration N` page — not the Roadmap index, since epic-level detail lives on the iteration page:
 
 `| Epic | Jira | Why | Complexity | Owner | Sprint | Status |`
 

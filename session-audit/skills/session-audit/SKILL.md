@@ -6,7 +6,7 @@ user-invocable: true
 
 # session-audit
 
-Answers two questions from session transcripts: **does the run work**, and **does it ship more work for less spend** than another run. Then names where the remaining waste is and which skill or agent edit removes it.
+Answers two questions from session transcripts: does the run work, and does it ship more work for less spend than another run. Then names where the remaining waste is and which skill or agent edit removes it.
 
 Read-only: it reads transcripts, the plugin source and the consumer repo's `gh` history. It edits no skill unless the user asks afterwards.
 
@@ -23,7 +23,7 @@ python3 "$S" find <title-or-session-id>          # exact title or id → transcr
 
 Two transcripts under one title are one run (a resume or fork); the script counts their shared messages once.
 
-For a comparison, read the plugin history between the two runs (`git log` of the skills source when it is available) and the `human turns` the report prints. **A run is rarely a clean sample**: a mid-run instruction, a plugin reload or a model switch splits it into segments. Find those from the human turns and the dispatch timeline (`--agents`), and say which segment is which.
+For a comparison, read the plugin history between the two runs (`git log` of the skills source when it is available) and the `human turns` the report prints. A run is rarely a clean sample: a mid-run instruction, a plugin reload or a model switch splits it into segments. Find those from the human turns and the dispatch timeline (`--agents`), and say which segment is which.
 
 ## 2. Measure spend
 

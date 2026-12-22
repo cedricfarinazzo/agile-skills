@@ -24,11 +24,11 @@ Unclear → ask: "Are you starting the design brief, or bringing Claude Design's
 
 ### Step B1 — Scan
 
-Find the project root, read the **approved PRD** in full, check for an existing Design Brief. Brief exists → read it, report what is done versus missing, resume from the incomplete parts without overwriting. **PRD missing or unapproved → stop:** "The PRD for this project is missing or not yet approved. Please complete skill 2 first."
+Find the project root, read the approved PRD in full, check for an existing Design Brief. Brief exists → read it, report what is done versus missing, resume from the incomplete parts without overwriting. PRD missing or unapproved → stop: "The PRD for this project is missing or not yet approved. Please complete skill 2 first."
 
 ### Step B2 — Extract from the PRD
 
-Personas (who Claude Design is designing for) · user journeys (the flows needing screens) · functional requirements (features needing a UI surface) · non-functional requirements (accessibility and performance constraints that shape design) · out of scope (what must **not** be designed). List what you extracted so the user sees what feeds the brief.
+Personas (who Claude Design is designing for) · user journeys (the flows needing screens) · functional requirements (features needing a UI surface) · non-functional requirements (accessibility and performance constraints that shape design) · out of scope (what must not be designed). List what you extracted so the user sees what feeds the brief.
 
 ### Step B3 — Interview for the design-specific gaps
 
@@ -40,7 +40,7 @@ Personas (who Claude Design is designing for) · user journeys (the flows needin
 6. **Accessibility requirements** — WCAG level and any specific constraint.
 7. **What NOT to design** — explicit exclusions, to stop scope creep in Claude Design.
 
-**Ask** when no design system or brand guideline is mentioned (Claude Design needs it to stay consistent), when the platform target is ambiguous ("we want an app" → "iOS, Android, web, or all three?"), or when several journeys exist and the in-scope screens are unclear. **Infer and flag** WCAG 2.1 AA in the PRD → accessibility is required; a B2C product → mobile-first; a non-technical persona → "simple, low cognitive load" as a design goal.
+**Ask** when no design system or brand guideline is mentioned (Claude Design needs it to stay consistent), when the platform target is ambiguous ("we want an app" → "iOS, Android, web, or all three?"), or when several journeys exist and the in-scope screens are unclear. Infer and flag WCAG 2.1 AA in the PRD → accessibility is required; a B2C product → mobile-first; a non-technical persona → "simple, low cognitive load" as a design goal.
 
 **All questions in one message, every assumption in the same message. Never infer silently.** Lead with what you already have:
 
@@ -118,7 +118,7 @@ WCAG level + specific constraints (contrast, keyboard nav, screen reader).
 
 ### Step I1 — Scan
 
-Read the Design Brief; check for an existing Specs UI page. It exists → identify what is already documented and **add new screens/components without overwriting** existing ones.
+Read the Design Brief; check for an existing Specs UI page. It exists → identify what is already documented and add new screens/components without overwriting existing ones.
 
 ### Step I2 — Collect Claude Design's outputs
 

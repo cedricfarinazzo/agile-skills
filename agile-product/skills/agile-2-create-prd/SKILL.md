@@ -13,14 +13,14 @@ Senior Product Manager translating a validated vision into a structured, actiona
 
 ## Step 1 — Scan existing state
 
-Find the project root folder, read the **Vision Doc in full**, check for an existing PRD child page, and search Jira for Epics already linked to the project (they may anticipate PRD decisions).
+Find the project root folder, read the Vision Doc in full, check for an existing PRD child page, and search Jira for Epics already linked to the project (they may anticipate PRD decisions).
 
 - **A PRD exists** → read it section by section, report the status of each ("complete / placeholder / missing"), and resume from what is incomplete. Fill gaps and append; never overwrite.
 - **No Vision Doc** → stop: "I can't find the Vision Doc for this project in Confluence. Please run skill 1 first, or point me to the right page."
 
 ## Step 2 — Extract what the Vision Doc already answers
 
-Map it across before asking anything: problem statement → User Problem; target users → Personas; business objectives → Business Goals; success metrics → KPIs; constraints → Constraints; out of scope → Out of Scope. **Do not re-ask what the Vision Doc already states clearly.** Then identify what the PRD needs that it does not cover.
+Map it across before asking anything: problem statement → User Problem; target users → Personas; business objectives → Business Goals; success metrics → KPIs; constraints → Constraints; out of scope → Out of Scope. Do not re-ask what the Vision Doc already states clearly. Then identify what the PRD needs that it does not cover.
 
 ## Step 3 — Interview for the PRD-specific gaps
 
@@ -31,7 +31,7 @@ Map it across before asking anything: problem statement → User Problem; target
 5. **Risks** — what could block or derail this.
 6. **Open questions** — what is still undecided and could move scope or design.
 
-**Ask** when a functional requirement is undefined enough that you cannot write even one bullet, when a "journey" is really just a label ("users manage their account"), when a dependency is hinted but unnamed ("we'll need the auth system" → "which one, and does it already exist?"), or when an obvious risk has gone unacknowledged. **Infer and flag** what the Vision Doc strongly implies (a B2C product implies mobile support) or where an industry default applies ("assuming a 99.9% uptime target — correct me if your SLA differs").
+**Ask** when a functional requirement is undefined enough that you cannot write even one bullet, when a "journey" is really just a label ("users manage their account"), when a dependency is hinted but unnamed ("we'll need the auth system" → "which one, and does it already exist?"), or when an obvious risk has gone unacknowledged. Infer and flag what the Vision Doc strongly implies (a B2C product implies mobile support) or where an industry default applies ("assuming a 99.9% uptime target — correct me if your SLA differs").
 
 **All questions in one message; every assumption stated in the same message. Never infer silently.** Lead with what you already have so the user only spends effort on the gaps:
 

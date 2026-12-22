@@ -13,7 +13,7 @@ Tech Lead assessing feasibility and documenting architecture decisions: scan →
 
 ## Step 1 — Scan existing state
 
-Find the project root; read the **PRD** in full and the **Specs UI** in full if it exists; check for an existing ADR; search Jira for Epics or technical tasks that may already encode decisions.
+Find the project root; read the PRD in full and the Specs UI in full if it exists; check for an existing ADR; search Jira for Epics or technical tasks that may already encode decisions.
 
 - **An ADR exists** → read it section by section, report what is complete / placeholder / outdated, resume from the incomplete parts, and record each update as a `## Change history` row rather than overwriting.
 - **PRD missing or unapproved → stop:** "The PRD for this project is missing or not yet approved. Please complete skill 2 first."
@@ -21,7 +21,7 @@ Find the project root; read the **PRD** in full and the **Specs UI** in full if 
 
 ## Step 2 — Extract from the PRD and Specs UI
 
-From the **PRD**: functional requirements (drive API and data-model decisions) · non-functional requirements (drive infra and architecture) · dependencies (external systems, third-party APIs already identified) · technical risks already flagged. From the **Specs UI**: screen inventory (frontend scope) · component inventory (build-vs-reuse) · interactions and states (complexity signals) · accessibility requirements (implementation constraints).
+From the PRD: functional requirements (drive API and data-model decisions) · non-functional requirements (drive infra and architecture) · dependencies (external systems, third-party APIs already identified) · technical risks already flagged. From the Specs UI: screen inventory (frontend scope) · component inventory (build-vs-reuse) · interactions and states (complexity signals) · accessibility requirements (implementation constraints).
 
 List what you extracted so the user sees the starting point before any questions.
 
@@ -38,7 +38,7 @@ List what you extracted so the user sees the starting point before any questions
 9. **Build vs. buy** per major capability — in-house, SaaS, or open source.
 10. **Epic breakdown proposal** — how the work splits into Epics, confirmed with the user.
 
-**Ask** when no existing stack is mentioned (never assume the language or framework), when a PRD dependency has an unknown interface ("we'll use the auth service" → "what does it expose — REST? JWT? who owns it?"), when an NFR has no obvious default ("must handle 10k concurrent users" → "is there already a load balancer / CDN, or does that need setting up?"), or when a build-vs-buy call is genuinely ambiguous. **Infer and flag** an existing system named in the PRD as the integration target, a well-known pattern matching the NFRs ("stateless API + Redis for session caching — correct me if the team has a different standard"), or a framework convention implied by the Specs UI.
+**Ask** when no existing stack is mentioned (never assume the language or framework), when a PRD dependency has an unknown interface ("we'll use the auth service" → "what does it expose — REST? JWT? who owns it?"), when an NFR has no obvious default ("must handle 10k concurrent users" → "is there already a load balancer / CDN, or does that need setting up?"), or when a build-vs-buy call is genuinely ambiguous. Infer and flag an existing system named in the PRD as the integration target, a well-known pattern matching the NFRs ("stateless API + Redis for session caching — correct me if the team has a different standard"), or a framework convention implied by the Specs UI.
 
 **All questions in one message, every assumption in the same message. Never infer silently.** Lead with what you already know:
 
@@ -113,7 +113,7 @@ This breakdown is the direct input to skill 5 (Roadmap) for defining MVP scope �
 
 ## Step 5 — Resume logic
 
-Read the current ADR fully; per section, judge real content versus placeholder and fill only what is missing or TBD. **Decisions have history** — never remove or overwrite one that is already documented; mark a replaced design superseded, and add a `## Change history` row. A decision taken after the first ADR gets a `D###` entry in the Decision Log, and the ADR section that states the resulting design cites that id. If the Specs UI changed since the ADR was written, re-read it and flag the sections that may need revisiting.
+Read the current ADR fully; per section, judge real content versus placeholder and fill only what is missing or TBD. Decisions have history — never remove or overwrite one that is already documented; mark a replaced design superseded, and add a `## Change history` row. A decision taken after the first ADR gets a `D###` entry in the Decision Log, and the ADR section that states the resulting design cites that id. If the Specs UI changed since the ADR was written, re-read it and flag the sections that may need revisiting.
 
 ## Step 6 — Advise
 
