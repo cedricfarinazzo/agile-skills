@@ -12,7 +12,7 @@ Blocker eligibility mirrors `agile-10-implement`'s dependency-graph gate: every 
 
 ## WIP limit
 
-`concurrency=N` is a limit on the whole chain: tickets started but not merged, plus open PRs. `N` stays positive: the requested positive concurrency, else positive `max-build-concurrency`, else `1`. An explicit `concurrency=0` selects inline execution without making admission zero. Child execution and admission are separate.
+`concurrency=N` is a limit on the whole chain: tickets started but not merged, plus open PRs. Under `dispatch=session`, running build and merge sessions together never exceed `N`. `N` stays positive: the requested positive concurrency, else positive `max-build-concurrency`, else `2`. An explicit `concurrency=0` selects inline execution without making admission zero. Child execution and admission are separate.
 
 On Codex, plugin agent files are not registered. The workflow runs inline, passes `concurrency=0` to both child orchestrators while preserving `N`, and normalises every `dispatch` value to inline.
 

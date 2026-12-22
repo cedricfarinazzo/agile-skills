@@ -12,8 +12,8 @@ Part of [agile-skills](../README.md). Needs the Atlassian MCP and `gh`, and **bo
 
 | Argument | Default | Effect |
 |---|---|---|
-| `concurrency=N` | `max-build-concurrency`, else `1` | WIP limit on the whole chain: tickets started but not merged, plus open PRs |
-| `dispatch=phase\|session` | `phase` | `session` runs each pass in a build session and a fresh merge session ([Dispatch modes](docs/dispatch.md)) |
+| `concurrency=N` | `max-build-concurrency`, else `2` | Limit on the whole chain, builds and merge reviews together: tickets being built plus open PRs not yet merged. `2` means two builds, or one build and one PR in review |
+| `dispatch=session\|phase` | `session` | `session` builds each ticket in one agent and merges in a fresh one, at most `concurrency` agents at once; `phase` uses an agent per step ([Dispatch modes](docs/dispatch.md)) |
 | `max-merges=N` | unbounded | Stop as PAUSED after N merges; re-invoke to continue |
 
 ![A drain, pass by pass](../docs/img/drain.svg)
@@ -46,7 +46,7 @@ DRAINED and STUCK each send one push notification (`PushNotification`) at the to
 
 | Key | Default | Use |
 |---|---|---|
-| `session-batch` | `1` | Max tickets per `build-session` under `dispatch=session` |
+| `session-batch` | `1` | Max tickets per `build-session` when builds run one at a time |
 
 Everything else is inherited from both orchestrators' `## Skill configuration` in the repo's `CLAUDE.md` or `AGENTS.md`: `cloudId`, status names, `base-branch`, `repo` / `repo-component-map`, lint and test commands.
 
