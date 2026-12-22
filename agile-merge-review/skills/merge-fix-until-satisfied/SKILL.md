@@ -58,6 +58,7 @@ Re-read every file changed, in the original PR and in the fixes. Did a fix intro
 
 **Do not poll or wait for CI.** Capture the latest run id before pushing (`gh run list --branch <branch> -L1 --json databaseId`), push, then emit the receipt immediately naming that pre-push run id and the pushed sha. Waiting for the post-push run is the caller's gate (`agile-11-merge-train` 3e); a poll loop here burns the whole step's budget and returns nothing.
 
+0. **No PR yet** (a branch reviewed before its PR opens): gates 1 and 4 have nothing to read. Record `CI: no PR yet`, and check that the branch contains `origin/<base>`.
 1. **CI accounted for** — read the checks on branch HEAD once (`gh pr view <N> --json statusCheckRollup,mergeStateStatus`). A non-SUCCESS conclusion on a pre-existing run must be diagnosed and fixed here. An in-progress or not-yet-started run on the tip *you just pushed* is not a gate failure — record the pre-push id + pushed sha and hand off. One read, no loop.
 2. **Lint clean** — the project linter exits 0 across all touched paths.
 3. **All ACs satisfied** — walk the Jira ticket's AC list one by one; if you cannot point at a specific line, it is not satisfied.

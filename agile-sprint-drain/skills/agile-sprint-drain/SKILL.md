@@ -1,6 +1,6 @@
 ---
 name: agile-sprint-drain
-description: "Drain the active sprint to a fixed point: auto-alternate agile-10-implement (build) and agile-11-merge-train (merge) until both empty (DRAINED) or blocked (STUCK). Optional concurrency=N, dispatch=session, max-merges=N. Triggers: drain the sprint, run the sprint to completion, implement and merge until done, clear the whole board, ship the sprint."
+description: "Drain the active sprint to a fixed point: auto-alternate agile-10-implement (build) and agile-11-merge-train (merge) until both empty (DRAINED) or blocked (STUCK). Judges which tickets can share one PR and builds them as a group. Optional concurrency=N, dispatch=session, grouping=off, max-merges=N. Triggers: drain the sprint, run the sprint to completion, implement and merge until done, clear the whole board, ship the sprint."
 user-invocable: true
 ---
 
@@ -18,9 +18,9 @@ Outer scheduler that removes the human from the implement ↔ merge alternation.
 
 - A sprint is active (Scrum: `openSprints()`; Kanban: on-board, non-backlog).
 - **`agile-execution`** and `agile-merge-review` are installed — this skill does nothing if either is absent.
-- The consumer repo's `## Skill configuration` block exists. This skill adds one key, `session-batch` (default `1`, used by `dispatch=session` when builds run one at a time), and otherwise inherits both orchestrators' config: `cloudId`, the status names, `base-branch`, `max-build-concurrency`, and the lint/test commands.
+- The consumer repo's `## Skill configuration` block exists. This skill adds `group-max-tickets` (default `5`), `group-max-points` (default `20`) and `session-batch` (default `1`, used with `grouping=off` when builds run one at a time), and otherwise inherits both orchestrators' config: `cloudId`, the status names, `base-branch`, `max-build-concurrency`, and the lint/test commands.
 
-**Input:** optional `concurrency=N`, `dispatch=phase|session`, and `max-merges=N` (stop as PAUSED after N merges; absent → unbounded).
+**Input:** optional `concurrency=N`, `dispatch=phase|session`, `grouping=auto|off` (default `auto`), and `max-merges=N` (stop as PAUSED after N merges; absent → unbounded).
 
 ## `concurrency=N` is a WIP limit on the whole chain
 
@@ -31,7 +31,8 @@ Outer scheduler that removes the human from the implement ↔ merge alternation.
 - Admit at most `free_slots` new `To Do` tickets per pass; `0` → no build call, merge work only. A slot frees when the PR merges or the ticket exits (Needs Info, retired human-blocked), not when the PR opens.
 - Always pass the admitted tickets as explicit `keys=` to `agile-10-implement`. Claude session dispatch gives each ticket its own `build-session` (`concurrency=0` inside it), up to `N` running at once; Claude phase dispatch uses `concurrency=min(N, keys)`; Codex uses `concurrency=0`. The child parameter controls execution only; this skill owns the positive WIP cap `N`.
 - **Builds and merges share the limit:** running `build-session`s plus the running `merge-session` never exceed `N`. With `N=2` that is two builds, or one build and one merge review. When both want the last free place, the merge goes first: it frees a slot.
-- Retired items keep their slot; if retired items hold every slot → STUCK.
+- **With groups, count groups, not tickets:** one group is one started, unmerged item, however many tickets it holds. A pull request that is green, reviewed and waits only for a person's approval gives its slot back, up to three.
+- Other retired items keep their slot; if retired items hold every slot → STUCK.
 - Starting over the limit (open PRs from an earlier run) admits nothing until `wip < N`; say so in the banner.
 - Resolve the admission limit `N` before normalizing child execution: a positive requested `concurrency=N`, else a positive `max-build-concurrency`, else `2`. An explicit `concurrency=0` selects inline execution with that configured/default positive admission limit. Never use zero as the WIP cap. State both `N` and the execution mode in the first banner.
 
@@ -49,11 +50,12 @@ Why: merges are sequential and each moves the base, so every open PR pays a reba
 **`session`** — trades per-phase isolation for prompt-cache reuse: a ticket's reads stay cached through validate → plan → code → review → publish.
 
 - **Depth stays 1.** Sessions run their orchestrator with `concurrency=0` and never dispatch.
-- **Builds run in parallel when `N > 1`:** one background `build-session` per admitted ticket, dispatched together, each in its own git worktree. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-sprint-drain/references/parallel-sessions.md` before the first one: when to fall back to one session at a time, worktree setup, which tickets may build together, cleanup.
-- **A ticket has one session at a time.** Record each running session in the LEDGER; its ticket is in flight, holds its slot, and is not dispatched again until that session returns. Do not wait for the other builds: act on each receipt as it arrives, and run merges meanwhile.
-- **Batch:** parallel sessions take one key each. When builds run one at a time, a session takes at most `session-batch` keys (default `1`), capped by `free_slots`. Every turn re-sends the session context, so raise it only with measured numbers.
+- **The unit of work is a ticket group** (`grouping=auto`): you judge which tickets belong in one pull request, build them on one branch, have the branch reviewed before the pull request opens, then let CI run on reviewed code. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-sprint-drain/references/ticket-groups.md` before the first pass; where it differs from the rest of this skill or from the two orchestrators, it wins. `grouping=off` gives every ticket its own pull request and the order below.
+- **Builds run in parallel when `N > 1`:** one background `build-session` per admitted group, dispatched together, each in its own git worktree. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-sprint-drain/references/parallel-sessions.md` before the first one: when to fall back to one session at a time, worktree setup, which tickets may build together, cleanup.
+- **A group has one session at a time.** Record each running session in the LEDGER; its tickets are in flight, the group holds its slot, and it is not dispatched again until that session returns. Do not wait for the other builds: act on each receipt as it arrives, and run merges meanwhile.
+- **Batch (`grouping=off`):** parallel sessions take one key each. When builds run one at a time, a session takes at most `session-batch` keys (default `1`), capped by `free_slots`. Every turn re-sends the session context, so raise it only with measured numbers.
 - **Resolve once, hand down.** Read `## Skill configuration` once per invocation and write the resolved values plus any standing rule every session needs (repo constraints, operator exceptions) to `<state-dir>/context.md` (`## State on disk`). A dispatch prompt carries that path, the exact keys / PR numbers, and the handoff if any — never the rules restated. Sessions never re-discover config, re-list the sprint, or read tickets they were not given.
-- **`build-session` ends at `In Review`**: it opens the PR and returns without waiting on CI.
+- **`build-session` ends without waiting on CI:** for a group, with the branch pushed and no pull request; with `grouping=off`, at `In Review` with its PR open.
 - **Dispatch `merge-session` only for PRs actionable now** (CI finished, review to address, conflict to rebase), passing those PR numbers and `max PRs` = their count. While every PR is still in CI, arm one background `gh run watch <run-id> --exit-status` per run here instead.
 - **Sessions never wait on CI** (`## Waiting on CI`). On a `waiting` handoff, watch that run here (for `waiting: ci-on <sha> <branch>`, resolve the run id inside the same background command), do other work, then dispatch a fresh session of the same kind with the handoff and the result.
 - **A failed run is diagnosed in a session, not here.** Pass `ci: <run id> failure <head sha>` to a fresh `merge-session`; read no job list or log in this context.
@@ -70,7 +72,8 @@ Each iteration is one pass, computed from the live board, never from memory. Nev
       1. BUILD QUEUE — status = <todo-status-name>
                        AND <sprint scope: openSprints() | on-board non-backlog>
                        AND <repo scope per repo / repo-component-map>
-         then drop any ticket with an unresolved blocker (see Eligibility).
+         then drop any ticket with an unresolved blocker (see Eligibility);
+         a blocker in the same group only orders the commits.
          build_count = eligible tickets
 
       2. MERGE QUEUE — open PRs linked to sprint tickets (gh pr list, filtered to
@@ -97,7 +100,8 @@ Each iteration is one pass, computed from the live board, never from memory. Nev
              concurrency=0 on Codex or inline/session execution
              concurrency=min(N, |build_torun|) on Claude phase dispatch
              phase   → inline via the Skill tool
-             session → one background build-session per key; builds + merge running ≤ N
+             session → one background build-session per ready group (its next leg);
+                       builds + merge running ≤ N
                        (one at a time after a fall back: ≤ session-batch keys)
            # without keys agile-10 takes the whole To-Do queue; in-flight keys resume via markers
            fold its per-ticket outcomes into the LEDGER
@@ -160,6 +164,7 @@ The LEDGER is the one piece of state not re-derivable from Jira/`gh` each pass. 
 `<state-dir>` = `$(git rev-parse --git-common-dir)/agile-drain`: never committed, shared by every worktree. Pass sessions its absolute path.
 
 - `context.md` — resolved config and standing rules, written once per invocation.
+- `groups.md`, `groups/` — the ticket groups, their notes and pull request bodies (`ticket-groups.md`). Kept and deleted with the ledger.
 - `ledger.md` — the LEDGER, rewritten at the end of every pass. Fold each receipt into it and keep working from the file, so a context compaction loses nothing. Delete it on DRAINED or STUCK; keep it on PAUSED.
 
 `max-merges=N` bounds one invocation's context on a long sprint: `/loop /agile-sprint-drain max-merges=N` runs each chunk in a fresh context and resumes from the ledger.
@@ -205,11 +210,10 @@ Never bypasses an orchestrator's pause (a parked ticket is human-blocked here; t
 
 Print only pass banners and per-item outcome lines — no command output, diffs, transcripts, or re-narrated passes.
 
-    ══ drain pass 1 ══  eligible:5  wip:0/2  admit:2
-    ▶ agile-10-implement keys=PROJ-101,PROJ-102
-    ✓ PROJ-101 → In Review  ✓ PROJ-102 → In Review
-    ▶ agile-11-merge-train (PR #88, #89)
-    ✓ PROJ-101 PR #88 merged → Done  ✓ PROJ-102 PR #89 merged → Done
+    ══ drain pass 1 ══  eligible:5  groups:3  wip:0/2  admit:2
+    ▶ group alerts: PROJ-101, PROJ-102, PROJ-105 (11 pts, same module)   ▶ group PROJ-103 (13 pts, alone)
+    ✓ alerts built, reviewed (2 fixes) → PR #88 In Review
+    ✓ alerts PR #88 merged → PROJ-101, PROJ-102, PROJ-105 Done
     ══ drain pass 2 ══  eligible:6  wip:0/2  admit:2   (3 newly unblocked by pass-1 merges)
     ══ DRAINED ══  12 tickets Done, 0 remaining
 

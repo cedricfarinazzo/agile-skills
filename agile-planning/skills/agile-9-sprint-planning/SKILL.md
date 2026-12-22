@@ -48,8 +48,9 @@ Wait for answers before proposing.
 4. **Verify dependency closure** — no Story in the sprint may depend on one that is neither in the sprint nor already Done.
 5. **Reserve a 10–15% buffer** for unplanned work and bug fixes; never plan to 100%.
 6. **List what did not fit** as next-sprint candidates with their points.
+7. **Propose pull request groups.** You have read every Story, so judge now which ones should ship in one PR: they change the same files or module, one blocks the other, they are parts of one feature, or they are small fixes in one area. At most 5 Stories and 20 points a group. Keep a Story alone when it needs its own approval, may need its own rollback, is uncertain, or is 13 points or more. In doubt, separate.
 
-Present it as the sprint header (number, dates, goal, and the capacity arithmetic `[velocity per sprint] − [absences] − [buffer]`), the backlog table (`# | Story | Summary | Epic | Points | Depends on`) with the total against capacity, the reserved buffer, and the did-not-fit table with a reason per row. Then ask whether to swap anything in or out, and wait for confirmation before touching Jira.
+Present it as the sprint header (number, dates, goal, and the capacity arithmetic `[velocity per sprint] − [absences] − [buffer]`), the backlog table (`# | Story | Summary | Epic | Points | Depends on | PR group`) with the total against capacity, the reserved buffer, and the did-not-fit table with a reason per row. Then ask whether to swap anything in or out, and wait for confirmation before touching Jira.
 
 ## Step 4 — Create or populate the sprint
 
@@ -57,7 +58,7 @@ Present it as the sprint header (number, dates, goal, and the capacity arithmeti
 
 > **No create-sprint tool? Use the manual fallback — do not stall.** Many Jira integrations (including the standard Atlassian MCP) expose only issue-level operations, with no create/start-sprint tool. Ask the operator to create and start the board's sprint manually with the name/dates/goal above. Then read the sprint id from any one issue already moved into it (the Sprint custom field returns `{id, name, state, boardId}`) and assign the remaining Stories by writing that id to each Story's Sprint field via `mcp__atlassian__editJiraIssue` — an integer id, not an array. Starting the sprint stays the operator's click; the agent only populates it.
 
-**Move Stories in** in the proposed priority order, ranking blocking Stories first. Do not change Story status — they stay `To Do` until a dev agent picks them up.
+**Move Stories in** in the proposed priority order, ranking blocking Stories first. Do not change Story status — they stay `To Do` until a dev agent picks them up. Label each Story of a confirmed group `pr-<slug>`, keeping its other labels: `agile-sprint-drain` builds those Stories in one PR.
 
 **Update Confluence in three places**, from the templates in `${CLAUDE_PLUGIN_ROOT}/skills/agile-5-roadmap/references/page-templates.md`:
 

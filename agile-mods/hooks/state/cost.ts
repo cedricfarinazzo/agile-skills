@@ -3,7 +3,7 @@
 // file's); a ticket's cost is the sum over the agents that worked it. The main session's own requests are not
 // counted here: the run's overhead is the ledger's spend minus what the tickets add up to.
 
-import { PR_REF, TICKET_KEY, type Board, type Stage, type Ticket } from './board.ts'
+import { PR_REF, TICKET_KEY, keysOfPr, type Board, type Stage, type Ticket } from './board.ts'
 import type { Usage } from './flow.ts'
 
 export type Model = 'fable' | 'opus' | 'sonnet' | 'haiku'
@@ -101,8 +101,7 @@ export function ticketsOfText(board: Board, text: string): string[] {
   const keys = [...new Set([...text.matchAll(new RegExp(TICKET_KEY.source, 'g'))].map(m => m[0]).filter(k => board.tickets[k]))]
   if (keys.length) return keys
   const pr = text.match(PR_REF)?.[1]
-  const key = pr ? board.prs[pr]?.key : undefined
-  return key ? [key] : []
+  return pr ? keysOfPr(board.prs[pr]) : []
 }
 
 /** The one ticket on the board that a text names, when it names exactly one. */
@@ -178,7 +177,7 @@ export function strongTicket(board: Board, tool: string, args: Record<string, un
   const tickets = new Set<string>()
   for (const cmd of commandsOf(args.command).filter(c => BRANCH_WORK.test(c))) {
     const pr = cmd.match(/\bgh\s+pr\s+(?:merge|edit|ready|checkout)\s+(?:-\S+\s+)*#?(\d+)/)?.[1]
-    const key = ticketOfText(board, cmd) ?? (pr ? board.prs[pr]?.key : undefined)
+    const key = ticketOfText(board, cmd) ?? (pr && keysOfPr(board.prs[pr]).length === 1 ? board.prs[pr]!.key : undefined)
     if (key) tickets.add(key)
   }
   return tickets.size === 1 ? [...tickets][0] : undefined
@@ -186,7 +185,7 @@ export function strongTicket(board: Board, tool: string, args: Record<string, un
 
 export type Row = { key: string; cost: Cost; lines?: number; elapsed?: number; merged: boolean }
 
-/** One row per ticket with a cost, dearest first. Lines are a merged PR's additions + deletions. */
+/** One row per ticket with a cost, dearest first. Lines are its PR's additions + deletions, shared evenly by the tickets of the PR. */
 export function rowsOf(board: Board, now: number): Row[] {
   return [...board.order.map(k => board.tickets[k]!), ...Object.values(board.carried ?? {})]
     .filter((t): t is Ticket & { cost: Cost } => !!t.cost)
@@ -195,7 +194,7 @@ export function rowsOf(board: Board, now: number): Row[] {
       const merged = !!pr?.merged || t.category === 'done'
       const start = t.since ?? t.cost.firstAt
       const end = pr?.merged && pr.mergedAt !== undefined ? pr.mergedAt : now
-      const lines = pr?.additions !== undefined && pr.deletions !== undefined ? pr.additions + pr.deletions : undefined
+      const lines = pr?.additions !== undefined && pr.deletions !== undefined ? Math.round((pr.additions + pr.deletions) / Math.max(1, keysOfPr(pr).length)) : undefined
       return { key: t.key, cost: t.cost, ...(lines !== undefined && { lines }), elapsed: Math.max(0, end - start), merged }
     })
     .sort((a, b) => b.cost.usd - a.cost.usd)

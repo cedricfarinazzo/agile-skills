@@ -1,6 +1,7 @@
 /// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { EMPTY, actionableOf, applyJira, markerTargets, nextPageOf, applyPrs, applyRuns, baseBranchOf, ciOf, costOf, cloudIdOf, jqlOf, judged, keysOf, laneRows, leftOf, loadBoard, movesOf, observeStart, parkedOf, pruned, pointsFieldOf, projectsOf, runsOf, sampled, stallsOf, stampCosts, withKeys, type Board } from '../../hooks/state/board.ts'
+import { strongTicket, ticketsOfText } from '../../hooks/state/cost.ts'
 
 const SHA = 'c'.repeat(40)
 const T0 = Date.parse('2026-10-01T10:00:00Z')
@@ -297,5 +298,27 @@ describe('drain passes under dispatch=session', () => {
 
   test('a dispatch outside a running drain is not a pass', () => {
     expect(observeStart(EMPTY, 'Agent', build, 2).passes).toBeUndefined()
+  })
+})
+
+describe('a PR that delivers several tickets', () => {
+  const row = { number: 7, headRefName: 'feature/VC-1-alerts', title: '[VC-1] [VC-2] [VC-3] alert rules, UTF-8 names', state: 'OPEN', additions: 200, deletions: 100 }
+
+  test('every ticket the title names points to it; a word shaped like a key does not', () => {
+    const b = applyPrs(withKeys(EMPTY, ['VC-1', 'VC-2', 'VC-3', 'VC-9']), [row], 0)
+    expect(b.prs[7]).toMatchObject({ key: 'VC-1', keys: ['VC-1', 'VC-2', 'VC-3'] })
+    expect(['VC-1', 'VC-2', 'VC-3'].map(k => b.tickets[k]!.pr)).toEqual([7, 7, 7])
+    expect(b.tickets['VC-9']!.pr).toBeUndefined()
+    expect(b.tickets['UTF-8']).toBeUndefined()
+  })
+
+  test('it is on the board when only its second ticket is', () => {
+    expect(applyPrs(withKeys(EMPTY, ['VC-2']), [{ ...row, state: 'MERGED' }], 0).prs[7]).toBeDefined()
+  })
+
+  test('work named by the PR alone is shared by its tickets, and moves no cost to the first one', () => {
+    const b = applyPrs(withKeys(EMPTY, ['VC-1', 'VC-2', 'VC-3']), [row], 0)
+    expect(ticketsOfText(b, 'review PR #7')).toEqual(['VC-1', 'VC-2', 'VC-3'])
+    expect(strongTicket(b, 'Bash', { command: 'gh pr merge 7 --squash' })).toBeUndefined()
   })
 })

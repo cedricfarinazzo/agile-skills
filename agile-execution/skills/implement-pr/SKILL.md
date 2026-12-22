@@ -24,7 +24,7 @@ The build is already done; this phase only describes it. Build the body from the
 
 **Staging the body through a file? Name it for the ticket** (`pr-<TICKET>.md`, never `pr.md`) — concurrent phase agents share one temp dir, so a generic name lets a sibling's overwrite publish its ticket's body under yours. Then verify what actually landed: `gh pr view <N> --json body` and confirm the ticket key is yours. `gh` reports success on the bytes it was handed, not on the ones you meant to write — a body naming another ticket is the one defect the author is structurally unable to notice.
 
-**Title:** `[TICKET] <Story summary>`
+**Title:** `[TICKET] <Story summary>`. **For a group of tickets on one branch:** `[KEY-1] [KEY-2] <what they deliver together>`, the body file the caller gives you with one section per ticket (its AC coverage and changes), and the `pr` marker on every ticket.
 
 **Body sections:**
 - **Story** — link to the Jira ticket.

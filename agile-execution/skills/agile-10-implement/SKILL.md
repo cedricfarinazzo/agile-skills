@@ -64,6 +64,8 @@ The project has a single shared Docker Compose stack, so stack access is strictl
 
 **Step down one rung when a mode is unavailable, and say which:** no worktrees, CI that does not run integration and e2e on pull requests, or "unit" tests that need the stack → `1`. Check these before the first dispatch, for the default as for an explicit `N`; no agent dispatch (already inside a dispatched context, or no agent tooling) → `0`.
 
+**Tickets handed over as one group** (`group:` in the prompt, from `agile-sprint-drain`) share one branch and one PR. Follow the group file the prompt names: a blocker inside the group is cleared by its commits, and no PR opens in this run.
+
 **A dead subagent's work is still in its tree.** `git status --porcelain` and `git log --oneline @{u}..` there show what got done: resume from that before re-dispatching.
 
 Phase 2 monitoring/rework always runs sequentially (a red integration check needs the stack to reproduce) but never gates admitting new tickets. Read-only work parallelises freely.

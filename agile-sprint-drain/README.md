@@ -12,8 +12,9 @@ Part of [agile-skills](../README.md). Needs the Atlassian MCP and `gh`, and **bo
 
 | Argument | Default | Effect |
 |---|---|---|
-| `concurrency=N` | `max-build-concurrency`, else `2` | Limit on the whole chain, builds and merge reviews together: tickets being built plus open PRs not yet merged. `2` means two builds, or one build and one PR in review |
+| `concurrency=N` | `max-build-concurrency`, else `2` | Limit on the whole chain, builds and merge reviews together: ticket groups being built plus open PRs not yet merged. `2` means two builds, or one build and one PR in review |
 | `dispatch=session\|phase` | `session` | `session` builds each ticket in one agent and merges in a fresh one, at most `concurrency` agents at once; `phase` uses an agent per step ([Dispatch modes](docs/dispatch.md)) |
+| `grouping=auto\|off` | `auto` | Under `dispatch=session`, ships related tickets in one PR ([Ticket groups](docs/groups.md)); `off` gives every ticket its own |
 | `max-merges=N` | unbounded | Stop as PAUSED after N merges; re-invoke to continue |
 
 ![A drain, pass by pass](../docs/img/drain.svg)
@@ -46,7 +47,9 @@ DRAINED and STUCK each send one push notification (`PushNotification`) at the to
 
 | Key | Default | Use |
 |---|---|---|
-| `session-batch` | `1` | Max tickets per `build-session` when builds run one at a time |
+| `group-max-tickets` | `5` | Most tickets in one PR |
+| `group-max-points` | `20` | Most points in one PR |
+| `session-batch` | `1` | Max tickets per `build-session` with `grouping=off`, when builds run one at a time |
 
 Everything else is inherited from both orchestrators' `## Skill configuration` in the repo's `CLAUDE.md` or `AGENTS.md`: `cloudId`, status names, `base-branch`, `repo` / `repo-component-map`, lint and test commands.
 

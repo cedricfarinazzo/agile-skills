@@ -15,7 +15,7 @@ Post a structured post-merge findings comment to a Jira ticket, synthesised from
 
 ## Input
 
-Jira key from args (`ABC-123`), else inferred from the branch name. Optional mode: `merged` (default) or `blocked`.
+Jira key from args (`ABC-123`), else inferred from the branch name. One ticket per call: when the PR holds several, write about this ticket's criteria and findings, and name the others in one line. Optional mode: `merged` (default) or `blocked`.
 
 **`conflict_map` entry** — `agile-11-merge-train` 3g passes this PR's Phase-1 entry verbatim:
 
