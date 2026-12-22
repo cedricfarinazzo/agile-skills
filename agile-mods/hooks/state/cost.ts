@@ -6,12 +6,15 @@
 import { PR_REF, TICKET_KEY, type Board, type Stage, type Ticket } from './board.ts'
 import type { Usage } from './flow.ts'
 
-export type Model = 'opus' | 'sonnet' | 'haiku'
+export type Model = 'fable' | 'opus' | 'sonnet' | 'haiku'
 
-/** USD per million input and output tokens. The same table as session-audit's `DEFAULT_PRICES`. */
-export const PRICES: Record<Model, [number, number]> = { opus: [5, 25], sonnet: [3, 15], haiku: [1, 5] }
-/** Cache reads and writes as a multiple of the input price. */
-export const CACHE_READ = 0.1
+/** USD per million input and output tokens of each tier's current model. The same table as session-audit's `DEFAULT_PRICES`. */
+export const PRICES: Record<Model, [number, number]> = { fable: [8, 40], opus: [4, 20], sonnet: [2, 10], haiku: [0.1, 0.5] }
+/** What a request is priced at when nothing says its model: never too low. */
+export const DEAREST: Model = 'fable'
+/** Cache reads as a multiple of the input price, by tier. The same table as session-audit's `CACHE_READ`. */
+export const CACHE_READ: Record<Model, number> = { fable: 0.025, opus: 0.05, sonnet: 0.05, haiku: 0.1 }
+/** Cache writes as a multiple of the input price. */
 export const CACHE_WRITE = 1.25
 
 /** The `model:` each loop agent's file declares (`<plugin>/agents/<name>.md`). */
@@ -35,12 +38,12 @@ export const AGENT_MODEL: Record<string, Model> = {
 export const modelOf = (type: string): Model | undefined => AGENT_MODEL[type.split(':').at(-1)!]
 
 /** The price tier of a model id a request reports (`claude-opus-5-5`); undefined for an id it does not recognise. */
-export const modelOfId = (id: string | undefined): Model | undefined => (/opus/i.test(id ?? '') ? 'opus' : /sonnet/i.test(id ?? '') ? 'sonnet' : /haiku/i.test(id ?? '') ? 'haiku' : undefined)
+export const modelOfId = (id: string | undefined): Model | undefined => (/fable|mythos/i.test(id ?? '') ? 'fable' : /opus/i.test(id ?? '') ? 'opus' : /sonnet/i.test(id ?? '') ? 'sonnet' : /haiku/i.test(id ?? '') ? 'haiku' : undefined)
 
 /** One model request in USD. */
 export function usdOf(u: Usage, model: Model): number {
   const [input, output] = PRICES[model]
-  return (u.input_tokens * input + u.cache_read_input_tokens * input * CACHE_READ + u.cache_creation_input_tokens * input * CACHE_WRITE + u.output_tokens * output) / 1e6
+  return (u.input_tokens * input + u.cache_read_input_tokens * input * CACHE_READ[model] + u.cache_creation_input_tokens * input * CACHE_WRITE + u.output_tokens * output) / 1e6
 }
 
 export type Cost = {
@@ -60,7 +63,13 @@ export const GAP = 5 * 60_000
 /** Adds one request's dollars, and the working time since the agent's last request, to a ticket. */
 export function withCost(board: Board, key: string, usd: number, stage: Stage | undefined, ms: number, now: number): Board {
   const t = board.tickets[key]
-  if (!t) return board
+  if (!t) {
+    // a carried ticket's agent still at work: its cost goes on where it is kept
+    const kept = board.carried?.[key]
+    if (!kept) return board
+    const on = withCost({ ...board, tickets: { [key]: kept }, carried: undefined }, key, usd, stage, ms, now)
+    return { ...board, carried: { ...board.carried, [key]: on.tickets[key]! } }
+  }
   const c: Cost = t.cost ?? { usd: 0, build: 0, merge: 0, ms: 0, firstAt: now }
   const cost: Cost = { ...c, usd: c.usd + usd, build: c.build + (stage === 'build' ? usd : 0), merge: c.merge + (stage === 'merge' ? usd : 0), ms: c.ms + Math.min(Math.max(0, ms), GAP) }
   return { ...board, tickets: { ...board.tickets, [key]: { ...t, cost } } }
@@ -79,13 +88,13 @@ export function movedCost(board: Board, from: string, to: string, usd: number, s
 
 /** A new run: every ticket's cost starts again with the spend ledger. */
 export function withoutCosts(board: Board): Board {
-  if (!Object.values(board.tickets).some(t => t.cost) && board.unattributed === undefined) return board
+  if (!Object.values(board.tickets).some(t => t.cost) && board.unattributed === undefined && !board.carried) return board
   const tickets: Board['tickets'] = {}
   for (const [k, t] of Object.entries(board.tickets)) {
     const { cost: _, ...rest } = t
     tickets[k] = rest
   }
-  const { unattributed: _u, ...rest } = board
+  const { unattributed: _u, carried: _c, ...rest } = board
   return { ...rest, tickets }
 }
 
@@ -104,7 +113,7 @@ export function ticketOfText(board: Board, text: string): string | undefined {
   return keys.length === 1 ? keys[0] : undefined
 }
 
-const JIRA_WRITE = /^mcp__.+__(editJiraIssue|addCommentToJiraIssue|transitionJiraIssue)$/
+const JIRA_WRITE = /^mcp__.+__(editJiraIssue|addCommentToJiraIssue|addOrEditJiraIssueComment|transitionJiraIssue)$/
 /** A command that starts with git or gh doing branch or PR work (after any `VAR=x` words). */
 const BRANCH_WORK = /^\s*(?:\w+=\S*\s+)*(?:git\s+(?:-C\s+(?:"[^"]*"|'[^']*'|\S+)\s+)?(?:push|checkout|switch|branch|worktree\s+add)\b|gh\s+pr\s+(?:create|edit|merge|ready|checkout)\b)/
 
@@ -181,8 +190,7 @@ export type Row = { key: string; cost: Cost; lines?: number; elapsed?: number; m
 
 /** One row per ticket with a cost, dearest first. Lines are a merged PR's additions + deletions. */
 export function rowsOf(board: Board, now: number): Row[] {
-  return board.order
-    .map(k => board.tickets[k]!)
+  return [...board.order.map(k => board.tickets[k]!), ...Object.values(board.carried ?? {})]
     .filter((t): t is Ticket & { cost: Cost } => !!t.cost)
     .map(t => {
       const pr = t.pr ? board.prs[t.pr] : undefined

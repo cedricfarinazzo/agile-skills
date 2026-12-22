@@ -62,8 +62,8 @@ export type Pr = {
   filesHead?: string
 }
 
-/** A workflow run on a sha, the latest per workflow. */
-export type Run = { id?: number; workflow: string; status: string; conclusion?: string; at?: number }
+/** A workflow run on a sha, the latest per workflow and triggering event. */
+export type Run = { id?: number; workflow: string; event?: string; status: string; conclusion?: string; at?: number }
 
 /** Prompt tokens as the API counts them: uncached input, cache reads, cache writes, and output. */
 export type Tokens = { input: number; read: number; write: number; output: number }
@@ -102,6 +102,8 @@ export type Board = {
    * throughput, in tickets), and how long every one was open (the aging percentiles).
    */
   history?: { merges: number[]; cycles: number[] }
+  /** Tickets with a cost this run that left the board (a new drain, a past sprint), until they return to it. */
+  carried?: Record<string, Ticket>
   /** USD of subagent requests that named no ticket and showed none (cost.ts). */
   unattributed?: number
   /** USD spent since the loop run began at `since`; `last` is the ledger reading it counted up to. */
@@ -156,11 +158,26 @@ export const pointsFieldOf = (config: string) => config.match(/story-points-fiel
 /** The consumer repo's Atlassian `cloudId` (a UUID or a site URL) from its AGENTS.md / CLAUDE.md text. */
 export const cloudIdOf = (config: string) => config.match(/cloudId\W*?\s*[:=]?\s*`?([0-9a-f]{8}-[0-9a-f-]{27}|https:\/\/[^\s`'"]+)/i)?.[1]
 
+/** The repo's `base-branch` from its AGENTS.md / CLAUDE.md text. */
+export const baseBranchOf = (config: string) => config.match(/\bbase-branch\b[`*]*\s*[:=]\s*[`*]*([A-Za-z0-9][\w./-]*)/i)?.[1]
+
+/** What a ticket's agents cost this run, on the board or carried. */
+export const costOf = (board: Board, key: string): number => (board.tickets[key] ?? board.carried?.[key])?.cost?.usd ?? 0
+
+/** The tickets with a cost among `gone`, beside those carried already: leaving the board does not clear a cost. */
+const carry = (board: Board, gone: string[]): Pick<Board, 'carried'> => {
+  const kept = gone.map(k => board.tickets[k]!).filter(t => t.cost)
+  return kept.length || board.carried ? { carried: { ...board.carried, ...Object.fromEntries(kept.map(t => [t.key, t])) } } : {}
+}
+
 const withTicket = (board: Board, key: string, patch: Partial<Ticket>): Board => {
   const known = board.tickets[key]
+  // a ticket coming back brings the cost it left with
+  const { [key]: back, ...carried } = board.carried ?? {}
   return {
     ...board,
-    tickets: { ...board.tickets, [key]: { ...known, ...patch, key } },
+    ...(back && { carried }),
+    tickets: { ...board.tickets, [key]: { ...(back?.cost && { cost: back.cost }), ...known, ...patch, key } },
     order: known ? board.order : [...board.order, key],
   }
 }
@@ -189,7 +206,7 @@ const onOrchestrator = (board: Board, skill: string, now: number): Board => {
   if (skill.endsWith('agile-sprint-drain')) {
     // a drain that is not resuming a running one starts a new sprint's board: tickets, PRs, runs and
     // burnup of the last one are dropped (the Jira query would otherwise keep re-reading their keys)
-    const fresh: Board = draining ? board : { ...EMPTY, site: board.site, repo: board.repo, history: board.history, spend: board.spend }
+    const fresh: Board = draining ? board : { ...EMPTY, site: board.site, repo: board.repo, history: board.history, spend: board.spend, ...(board.unattributed !== undefined && { unattributed: board.unattributed }), ...carry(board, board.order) }
     return { ...fresh, since: draining ? since : now, loop: 'drain', stage: undefined, drain: { pass: 0, outcome: 'running' }, passes: [] }
   }
   if (skill.endsWith('agile-10-implement')) {
@@ -254,7 +271,7 @@ export function observeStart(prior: Board, tool: string, args: Record<string, un
 
 /** Ticket keys a Jira tool call names in its own arguments, so the next sync knows the project. */
 export function keysOf(tool: string, args: Record<string, unknown>): string[] {
-  if (!/__(getJiraIssue|editJiraIssue|transitionJiraIssue|addCommentToJiraIssue)$/.test(tool)) return []
+  if (!/__(getJiraIssue|editJiraIssue|transitionJiraIssue|addCommentToJiraIssue|addOrEditJiraIssueComment|listJiraIssueComments)$/.test(tool)) return []
   const key = str(args.issueIdOrKey)
   return KEY_ONLY.test(key) ? [key] : []
 }
@@ -298,18 +315,22 @@ export function applyPrs(prior: Board, rows: PrRow[], now: number): Board {
   return board
 }
 
-/** Folds `gh run list`: the latest run per workflow on each sha, newest shas kept. */
+/**
+ * Folds `gh run list`: the latest run per workflow and event on each sha, newest shas kept. One workflow
+ * can run on both a push and its pull request: a green one never hides the other's red.
+ */
 export function applyRuns(prior: Board, rows: RunRow[], now: number): Board {
   const runs: Record<string, Run[]> = { ...prior.runs }
   for (const row of [...rows].sort((a, b) => (time(a.createdAt) ?? 0) - (time(b.createdAt) ?? 0))) {
     const sha = str(row.headSha)
     if (!SHA.test(sha) || !str(row.status)) continue
     const workflow = str(row.workflowName) || 'ci'
-    const run: Run = { ...(typeof row.databaseId === 'number' && { id: row.databaseId }), workflow, status: str(row.status), ...(str(row.conclusion) && { conclusion: str(row.conclusion) }), ...(time(row.createdAt) !== undefined && { at: time(row.createdAt) }) }
+    const event = str(row.event) || undefined
+    const run: Run = { ...(typeof row.databaseId === 'number' && { id: row.databaseId }), workflow, ...(event && { event }), status: str(row.status), ...(str(row.conclusion) && { conclusion: str(row.conclusion) }), ...(time(row.createdAt) !== undefined && { at: time(row.createdAt) }) }
     const known = runs[sha] ?? []
     // re-inserted, so the newest shas sort last and survive the cap
     delete runs[sha]
-    runs[sha] = [...known.filter(r => r.workflow !== workflow), run]
+    runs[sha] = [...known.filter(r => r.workflow !== workflow || r.event !== event), run]
   }
   const shas = Object.keys(runs)
   const kept = shas.length > MAX_RUN_SHAS ? Object.fromEntries(shas.slice(-MAX_RUN_SHAS).map(s => [s, runs[s]!])) : runs
@@ -447,9 +468,11 @@ export function pruned(board: Board, returned: Set<string>): Board {
   const prs: Board['prs'] = {}
   const prOrder = board.prOrder.filter(n => !dropped.includes(n))
   for (const n of prOrder) prs[n] = board.prs[n]!
+  const gone = board.order.filter(k => !keep.has(k))
   const latest = Math.max(0, ...dropped.map(n => board.prs[n]!.createdAt ?? 0))
   return {
     ...board,
+    ...carry(board, gone),
     tickets,
     order: board.order.filter(k => keep.has(k)),
     prs,

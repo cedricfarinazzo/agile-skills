@@ -35,12 +35,12 @@ They stay on until `/agile-board reset` or a new session. No text ends them, so 
 
 ### Merge gates
 
-`gh pr merge <n>` and `merge_pull_request` are checked at the moment of the call:
+`gh pr merge <n>` and `merge_pull_request` are checked at the moment of the call. Flags may come first, and a merge inside `$(…)` or `bash -c "…"` is read too. A merge the gates cannot tie to one PR (no number, a URL, a branch or a variable, `--repo`, two merges on a line) is refused while any of the three gates enforces, with nothing to allow once. So is one the words cannot show: `gh` in a variable, a git alias or a pager, or `gh`, `pr` and `merge` named on a line that runs any program but `git`, `gh`, `cd` and the print/search ones (`echo pr merge 42 | xargs gh`). The posting check of the tool grants reads `gh` the same way:
 
 | Gate | Option | Passes when |
 |---|---|---|
 | Pin | `guardMergePin` | The merge pins a head (`--match-head-commit <sha>` / `expectedHeadSha`) and it is the PR's live head (`gh pr view`) |
-| CI | `guardMergeCi` | Every workflow run on that head finished `success`, `skipped` or `neutral`, with at least one `success` (`gh run list --commit`) |
+| CI | `guardMergeCi` | The latest run of every workflow, per triggering event (a `push` run and a `pull_request` run count apart), on that head finished `success`, `skipped` or `neutral`, with at least one `success` (`gh run list --commit`) |
 | Review | `guardMergeReview` | Every file of the PR (`gh api …/pulls/<n>/files`) counts as read at that head ([below](#what-counts-as-a-review)) |
 
 Pinning moves the "is this still the reviewed head?" check to GitHub, at the moment of the merge, so nothing can move in between.
@@ -117,9 +117,9 @@ A line counts as pushing when any `git` word's subcommand is `push` or computed,
 
 Commit and PR messages, heredocs written by `cat`/`tee` or read by `git`/`gh`, `gh`'s arguments (`--event push`), and a single print/search command (`grep -rn git src/`, `rg` without `--pre`) are data.
 
-**The push guard** (`guardPush`) refuses a push to `main`/`master` (by refspec, or bare from a checkout of it), a computed target (`$BRANCH`, `$(…)`), and `--force`, `-f`, `--mirror` or a `+<ref>` without `--force-with-lease`. Refs are read both from the raw text and from the words as the shell resolves them, so a quoted or escaped `main` is caught.
+**The push guard** (`guardPush`) refuses a push to `main`/`master` or the repo's configured `base-branch` (by refspec, or bare from a checkout of it), a computed target (`$BRANCH`, `$(…)`), and `--force`, `-f`, `--mirror` or a `+<ref>` without `--force-with-lease`. Refs are read both from the raw text and from the words as the shell resolves them, so a quoted or escaped `main` is caught.
 
-Not seen: a push from a script file, or from a command built at run time out of encoded text. GitHub branch protection on `main` is the backstop for those. When gh or git cannot say which branch or PR, the push is refused.
+Not seen: a push, or a `gh` merge or post, from a script file, or from a command built at run time out of encoded text. GitHub branch protection on `main` is the backstop for those. When gh or git cannot say which branch or PR, the push is refused.
 
 ### Side doors
 
@@ -141,7 +141,7 @@ With `ticketBudgetUsd` set and `guardTicketBudget` not `off`, once one ticket's 
 - `gh pr create`, `create_pull_request`, and a `gh api` POST to `pulls`;
 - every agent dispatch except the merge side's and the read-only types (`Explore`, `Plan`, `claude-code-guide`, `statusline-setup`).
 
-Its open PR still merges, and so do the other tickets. A call naming several tickets is refused if any is over. A call that can be tied to no ticket is refused while any ticket is over its cap, except `agile-10-implement`, whose phases each name theirs; the refusal offers no bypass, since it names no ticket. A person can allow a ticket past its cap ([bypass](guards.md#bypass)): build calls naming that ticket and no other go on until it is done, parked or its PR merges. With `warn` the call goes on and is logged on the Guards tab.
+Its open PR still merges, and so do the other tickets. A call naming several tickets is refused if any is over. A call that can be tied to no ticket is refused while any ticket is over its cap, except `agile-10-implement`, whose phases each name theirs; the refusal offers no bypass, since it names no ticket. A person can allow a ticket past its cap ([bypass](guards.md#bypass)): build calls naming it, alone or with tickets under their cap, go on until it is done, parked or its PR merges. With `warn` the call goes on and is logged on the Guards tab.
 
 A ticket's cost counts from the run's start: a session's first loop call while no drain is running, or `/agile-board reset`; a running drain keeps its run across sessions. Not covered: the main loop editing and pushing to an existing branch by hand, which the merge side needs for inline fixes.
 
@@ -157,9 +157,9 @@ A ticket's cost counts from the run's start: a session's first loop call while n
 
 `guardGrants` holds back what [CLAUDE.md](../../CLAUDE.md) withholds on purpose:
 
-- `review-lens` and `pr-reviewer` never edit (`Write`, `Edit`, `NotebookEdit`) or post (a posting GitHub or Atlassian tool on any server, `gh pr comment/review/merge/edit`, `gh issue …`, `gh api` writes, `git push`);
+- `review-lens` and `pr-reviewer` never edit (`Write`, `Edit`, `NotebookEdit`) or post (a posting GitHub or Atlassian tool on any server, `gh pr comment/review/merge/edit`, `gh issue …`, `gh api` writes with an explicit method or fields, `git push`, the Atlassian server's `executeWrite`);
 - `review-lens` never invokes `implement-review`;
-- `jira-postmortem` never calls `createIssueLink`.
+- `jira-postmortem` never links issues (`createIssueLink`, or a link operation through `executeWrite`).
 
 Inside a session agent the per-phase grants do not apply: it runs every phase.
 
@@ -194,7 +194,7 @@ Where each lives in the code:
 |---|---|---|
 | PRs | `gh pr list --state all --limit 100 --json number,title,headRefName,headRefOid,state,createdAt,mergedAt,url,additions,deletions` | Open PRs, and closed ones since the first loop or naming a board ticket: ticket key, head, merged, times, lines added and deleted. Every merged PR feeds aging and the forecast |
 | PR files | `gh api --paginate repos/{owner}/{repo}/pulls/<n>/files`, once per open PR head, 5 per refresh | The overlap map, review coverage |
-| CI | `gh run list --limit 100 --json databaseId,headSha,status,conclusion,workflowName,createdAt` | The latest run per workflow on each sha |
+| CI | `gh run list --limit 100 --json databaseId,headSha,status,conclusion,workflowName,event,createdAt` | The latest run per workflow and event on each sha |
 | Jira sprint | `searchJiraIssuesUsingJql`: `(project in (…) AND sprint in openSprints()) OR key in (…)`, fields `summary, status, labels, statuscategorychangedate, <points field>`, 50 a page (halved down to 5 if an answer is too large), 4 pages at most | Status, points, parked (`needs-info` or a Needs Info status), time in status, the review verdict label (`dev-review-approved`, `dev-review-changes-requested`) |
 | Jira comments | The same search with `key = <key>` and `comment`, up to 4 tickets per refresh | The `agile:phase=<x>` markers: the latest, the set seen, and the `rework` count |
 | Tool calls | The `tool.call` hook (the call, not its result) | Which loop and stage started, train steps per PR, which ticket and `cloudId` a Jira call names |
@@ -205,12 +205,12 @@ Where each lives in the code:
 | Part | Rule |
 |---|---|
 | Whose requests | Any subagent's, so build work dispatched as a `general-purpose` agent counts too. The main session's own requests are not counted per ticket |
-| Which ticket | The tickets the agent's dispatch description names (or the PR it names) and its dispatch prompt named, taken by the next agent of that type: a claim, shared evenly among them. What it is **shown** to work outranks the claim: its own call that names exactly one ticket on the board and changes something (`addCommentToJiraIssue`, `editJiraIssue`, `transitionJiraIssue`; `git push`, `checkout`, `switch`, `branch`, `worktree add`; `gh pr create`, `edit`, `merge`, `ready`, `checkout`; an MCP `create_pull_request` head). The first one that is not in the claim moves everything the agent has cost to that ticket and logs a `warned` entry; a later one on another ticket (a `build-session` working its tickets in turn) moves the request that made it. A shell line is split into its commands outside quotes and comments, and only a command that starts with `git` or `gh` counts, so `echo "git push VC-4"` shows nothing. Reads show nothing |
-| Price | USD per million tokens, input / output: `opus` 5 / 25, `sonnet` 3 / 15, `haiku` 1 / 5. Cache reads cost a tenth of input, cache writes 1.25 times. The model is the one the request reports; if it is not an opus, sonnet or haiku id, the one the agent's file declares, and for an agent with no file the `opus` tier, so a model nobody priced is never counted low. The table matches `session-audit`'s |
+| Which ticket | The tickets the agent's dispatch description names (or the PR it names) and its dispatch prompt named, taken by the next agent of that type: a claim, shared evenly among them. What it is **shown** to work outranks the claim: its own call that names exactly one ticket on the board and changes something (`addOrEditJiraIssueComment` or `addCommentToJiraIssue`, `editJiraIssue`, `transitionJiraIssue`; `git push`, `checkout`, `switch`, `branch`, `worktree add`; `gh pr create`, `edit`, `merge`, `ready`, `checkout`; an MCP `create_pull_request` head). The first one that is not in the claim moves everything the agent has cost to that ticket and logs a `warned` entry; a later one on another ticket (a `build-session` working its tickets in turn) moves the request that made it. A shell line is split into its commands outside quotes and comments, and only a command that starts with `git` or `gh` counts, so `echo "git push VC-4"` shows nothing. Reads show nothing |
+| Price | USD per million tokens, input / output: `fable` 8 / 40, `opus` 4 / 20, `sonnet` 2 / 10, `haiku` 0.10 / 0.50, the prices of each tier's current model (an older one costs more, and so does Haiku 5.5 past 100k prompt tokens). Cache reads cost 0.025 of input on `fable`, 0.05 on `opus` and `sonnet`, 0.1 on `haiku`; cache writes 1.25 times. The model is the one the request reports; if it is not a fable, opus, sonnet or haiku id, the one the agent's file declares, and for an agent with no file the `fable` tier, so a model nobody priced is never counted low. The table matches `session-audit`'s |
 | Overhead | The session's spend ledger minus the sum over tickets and the unattributed, never below 0 |
 | Unattributed | A subagent that named no ticket and has shown none: its requests are counted on no ticket and shown in the run total. The first state-changing call that names a ticket, or (with no claim at all) a `git`/`gh` command whose branch carries one, moves all it cost onto that ticket; at most 5 branch lookups per agent |
 | Working time | The gap between one agent's requests, a gap over 5 minutes counted as 0 |
-| Reset | A new run (a drain starting, or the first orchestrator call of a session outside a running drain) and `/agile-board reset` |
+| Reset | A new run (the first orchestrator call of a session outside a running drain) and `/agile-board reset`. A drain started later in the session clears the board, not the costs |
 
 **Build phase.** A marker is posted when its phase ends, so the latest marker is the phase just finished. The Flow and WIP tabs show the phase running now:
 
@@ -284,7 +284,7 @@ Nothing goes to any host but GitHub (through your `gh` login) and Atlassian (thr
   - the ticket keys and `cloudId` a Jira call names.
 
   Agent receipts are read only for the `/receipts` check.
-- **Two files at session start:** the repo's `AGENTS.md` and `CLAUDE.md`, for `story-points-field`, `cloudId` and any guard setting that tightens the plugin's options.
+- **Two files at session start:** the repo's `AGENTS.md` and `CLAUDE.md`, for `story-points-field`, `cloudId`, `base-branch` and any guard setting that tightens the plugin's options.
 - **The engine:**
   - session cost;
   - each request's token counts and model id, never its text;

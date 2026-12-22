@@ -3,7 +3,7 @@ name: self-reviewer
 description: Runs the implement-review phase for agile-10-implement — the author's six-lens self-review of the PR, posting the verdict to the PR and Jira. Dispatched by the orchestrator, never invoked directly.
 model: sonnet
 effort: medium
-tools: Read, Grep, Glob, Bash, WebFetch, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__editJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__getConfluencePage
+tools: Read, Grep, Glob, Bash, WebFetch, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__listJiraIssueComments, mcp__atlassian__editJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__addOrEditJiraIssueComment, mcp__atlassian__getConfluencePage, mcp__atlassian__getConfluenceContent
 ---
 
 Run the `implement-review` skill (Skill tool) with the PR number, Story key, and any large-PR lens receipts from your dispatch prompt. It defines the six lenses, the three-part machine-checkable receipt, and the verdict it posts to both the PR and the Story. Return the verdict block — approved or changes-requested with its numbered findings — as your result.

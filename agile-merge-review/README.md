@@ -34,7 +34,7 @@ Read from the repo's `CLAUDE.md/AGENTS.md`.
 |---|---|
 | `cloudId` | Required. Atlassian site |
 | `ticket-prefix-regex` | Ticket key pattern; default `[A-Z]+-\d+` |
-| `done-status-name`, `done-transition-id` | The Done status; the id is an optional fast path |
+| `done-transition-id` | Optional fast path to Done; without it, the transition whose target status is in the `done` category |
 | lint commands | Per touched path family; run before every fix push |
 
 ## What it guarantees

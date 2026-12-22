@@ -19,7 +19,7 @@ Fix every issue from a PR review, commit, re-examine, repeat until satisfied. Th
 
 **Verification mode (0 issues) is valid usage, not a smell.** When the caller passes "0 issues", still run and still emit the verdict — never refuse with "nothing to do". Phase 1 becomes *opportunistic cleanup*: while re-reading the changed files, fix anything genuinely ugly you find.
 
-**Cleanup threshold — obvious and low-risk only.** In scope: an unused import, a dead branch, a misleading name, copy-paste worth extracting (≥3 lines), a comment the code contradicts, a magic number that wants a named constant, an f-string SQL that wants bound params. Out of scope (file a follow-up ticket instead): a restructured class hierarchy, a new abstraction layer, splitting a module, renaming a public API, or touching any file the PR did not already modify. Unsure whether it is an improvement → leave it. The cleanup belongs in the PR being merged, not sprawled into adjacent code.
+**Cleanup threshold — obvious and low-risk only.** In scope: an unused import, a dead branch, a misleading name, copy-paste worth extracting (≥3 lines), a comment the code contradicts, a magic number that wants a named constant, an f-string SQL that wants bound params. Out of scope (report it as a follow-up instead): a restructured class hierarchy, a new abstraction layer, splitting a module, renaming a public API, or touching any file the PR did not already modify. Unsure whether it is an improvement → leave it. The cleanup belongs in the PR being merged, not sprawled into adjacent code.
 
 ## Phase 1 — Fix
 
@@ -32,7 +32,7 @@ No review issues and nothing ugly spotted → skip to Phase 3. Otherwise, per is
 
 **Under a round budget (`round=` from the caller, e.g. `agile-11-merge-train`):** this is the only fix push before a final delta review. Fix only the findings named, with the smallest change that resolves each. No opportunistic cleanup, in verification mode too, and no analogous-site sweep beyond files the fix touches; every extra edit is new surface for that review.
 
-**"Fix all" means fix all, including every Minor.** Minor is a severity, not permission to punt. The only acceptable skip is genuinely separate work in files the PR did not already touch, never one that is merely more effort — file a follow-up inline and note it in the postmortem. Never declare Satisfied with unaddressed Minor findings on the report.
+**"Fix all" means fix all, including every Minor.** Minor is a severity, not permission to punt. The only acceptable skip is genuinely separate work in files the PR did not already touch, never one that is merely more effort — name it as a follow-up in the receipt, for the postmortem and the train's report; do not create the ticket. Never declare Satisfied with unaddressed Minor findings on the report.
 
 If a fix reveals a deeper problem, escalate and explain before proceeding.
 
@@ -65,7 +65,7 @@ Re-read **every** file changed, in the original PR and in the fixes. Did a fix i
 1. **CI accounted for** — read the checks on branch HEAD **once** (`gh pr view <N> --json statusCheckRollup,mergeStateStatus`). A non-SUCCESS conclusion on a **pre-existing** run must be diagnosed and fixed here. An in-progress or not-yet-started run on the tip *you just pushed* is not a gate failure — record the pre-push id + pushed sha and hand off. One read, no loop.
 2. **Lint clean** — the project linter exits 0 across all touched paths.
 3. **All ACs satisfied** — walk the Jira ticket's AC list one by one; if you cannot point at a specific line, it is not satisfied.
-4. **PR up to date with main** — `gh pr view <N> --json mergeable,mergeStateStatus` returns `mergeable: MERGEABLE` + `mergeStateStatus: CLEAN`. `BEHIND` / `DIRTY` / `CONFLICTING` → invoke `merge-update-pr` before declaring satisfaction.
+4. **PR up to date with its base** — `gh pr view <N> --json mergeable,mergeStateStatus` returns `mergeable: MERGEABLE` and a `mergeStateStatus` other than `BEHIND` / `DIRTY`. Those two, or `CONFLICTING` → invoke `merge-update-pr` before declaring satisfaction. `BLOCKED` / `UNSTABLE` only says checks or a review are pending: gate 1 covers the checks.
 5. **Implementation quality** — re-read the changed files (diff context is not enough): clean, DRY, no dead branches, no duplication worth extracting, no misleading names, no contradicted comments, no unused imports, no unnamed magic numbers. Anything surfacing here goes back through Phase 1.
 
 **A DoD-vs-convention conflict is a labelled conscious accept, never a silent choice in either direction.** When a standing repo convention contradicts the ticket's DoD wording, follow the convention and record a `Conscious accept:` entry stating all five: what the DoD asks · what was done instead · why the convention wins · **where the equivalent-strength coverage actually lives** · that this was deliberate. It carries into the postmortem so the merge/QA reader signs off knowingly; unlabelled it reads later as a missed DoD item. `none` is a real value of that field, not an omission.

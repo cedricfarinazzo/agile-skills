@@ -23,7 +23,7 @@ flowchart LR
 | **Merge: CI** | Merging on CI that is red, running or missing | `guardMergeCi` |
 | **Merge: pin** | Merging a head other than the one reviewed | `guardMergePin` |
 | **Fix rounds** | One more round of fixes than `fixRounds` allows (default 3) on a PR that keeps failing review | `fixRounds` |
-| **Push** | Pushing to `main`/`master`, or force pushing without a lease | `guardPush` |
+| **Push** | Pushing to `main`/`master` or the configured `base-branch`, or force pushing without a lease | `guardPush` |
 | **Ticket cap** | Starting new build work on a ticket whose agents already cost `ticketBudgetUsd` (its open PR and the other tickets go on) | `guardTicketBudget`, `ticketBudgetUsd` |
 | **Tool grants** | A reviewer editing files or posting; the postmortem linking issues | `guardGrants` |
 | **Side doors** | Getting around the others: branch writes through the GitHub API or MCP, git aliases, config overrides | `guardSideDoor` |

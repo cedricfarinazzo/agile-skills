@@ -25,7 +25,10 @@ import os
 import re
 import sys
 
-DEFAULT_PRICES = {"opus": (5.0, 25.0), "sonnet": (3.0, 15.0), "haiku": (1.0, 5.0)}
+# each tier's current model: pass --price for a run on an older one
+DEFAULT_PRICES = {"fable": (8.0, 40.0), "opus": (4.0, 20.0), "sonnet": (2.0, 10.0), "haiku": (0.1, 0.5)}
+# cache reads as a share of the input price; a model not listed reads at 0.1
+CACHE_READ = {"fable": 0.025, "opus": 0.05, "sonnet": 0.05, "haiku": 0.1}
 WAIT_RE = re.compile(r"\bsleep\b|gh run watch|/tasks/\w+\.output")
 
 
@@ -39,6 +42,7 @@ def lines(path):
 
 
 def cost(model, usage, prices):
+    read = next((m for name, m in CACHE_READ.items() if name in (model or "")), 0.1)
     for name, (p_in, p_out) in prices.items():
         if name in (model or ""):
             break
@@ -52,7 +56,7 @@ def cost(model, usage, prices):
         usage.get("input_tokens", 0) * p_in
         + (w5 or 0) * p_in * 1.25
         + (w1 or 0) * p_in * 2
-        + usage.get("cache_read_input_tokens", 0) * p_in * 0.1
+        + usage.get("cache_read_input_tokens", 0) * p_in * read
         + usage.get("output_tokens", 0) * p_out
     )
     return units / 1e6

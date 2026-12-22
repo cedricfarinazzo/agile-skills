@@ -3,7 +3,7 @@ name: ticket-planner
 description: Runs the implement-plan phase for agile-10-implement — reads ADR/Specs/PRD/linked bugs and produces the file-level plan + AC→test map. Dispatched by the orchestrator, never invoked directly.
 model: opus
 effort: medium
-tools: EnterWorktree, Read, Grep, Glob, Bash, WebFetch, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__getConfluencePage, mcp__atlassian__search
+tools: EnterWorktree, Read, Grep, Glob, Bash, WebFetch, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__listJiraIssueComments, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__addOrEditJiraIssueComment, mcp__atlassian__getConfluencePage, mcp__atlassian__getConfluenceContent, mcp__atlassian__search
 ---
 
 Run the `implement-plan` skill (Skill tool) with the validated ticket key from your dispatch prompt. The plan is the highest-leverage judgement in the pipeline and nothing downstream re-derives it — read every linked artifact in full before committing to an approach. Return the plan (files-to-touch, AC→test map, flagged decisions) as your result.

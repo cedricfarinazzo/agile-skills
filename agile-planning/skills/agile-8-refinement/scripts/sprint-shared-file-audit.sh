@@ -94,17 +94,19 @@ if [[ -n "${WATCHLIST_PATH}" ]]; then
 fi
 
 # ---------- file-path extraction regex ----------
-# Matches paths starting with common top-level dirs or root config files.
+# Matches any path with a directory and a known extension, whatever the top-level folder, and root config
+# files standing alone (backend/package.json is not also the root package.json).
 # Override via env FILE_REGEX / ROOT_FILES_REGEX if your project layout differs.
-FILE_REGEX="${FILE_REGEX:-(backend|frontend|qa|scripts|docker|services|apps|packages|cmd|internal|pkg|src|lib|test|tests)/[A-Za-z0-9_./*-]+\.(py|ts|tsx|js|jsx|go|rs|yml|yaml|md|sh|toml|json|sql)}"
+FILE_REGEX="${FILE_REGEX:-[A-Za-z0-9_.@-]+(/[][A-Za-z0-9_.*@()-]+)+\.(py|pyi|ts|tsx|js|jsx|mjs|cjs|vue|svelte|css|scss|html|go|rs|java|kt|rb|php|cs|swift|c|h|cpp|yml|yaml|md|mdx|sh|toml|json|sql|tf|proto|graphql)}"
 ROOT_FILES_REGEX="${ROOT_FILES_REGEX:-(docker-compose[A-Za-z0-9._-]*\.(yml|yaml)|CLAUDE\.md|AGENTS\.md|README\.md|pyproject\.toml|package\.json|go\.mod|Cargo\.toml|\.env\.example)}"
 
 extract_paths_from_text() {
   local text="$1"
   {
-    echo "${text}" | grep -oE "${FILE_REGEX}" || true
-    echo "${text}" | grep -oE "${ROOT_FILES_REGEX}" || true
-  } | sed 's/[,;:()"'"'"']//g' | sort -u
+    # a URL is not a path in the repo
+    echo "${text}" | sed -E 's#[a-z]+://[^[:space:]]+# #g' | grep -oE "${FILE_REGEX}" || true
+    echo "${text}" | grep -oE "(^|[^A-Za-z0-9_./-])${ROOT_FILES_REGEX}" | grep -oE "${ROOT_FILES_REGEX}\$" || true
+  } | sed -E 's/[,;:"]//g; s/'"'"'//g; s#^\./##' | sort -u
 }
 
 # ---------- build story→files map ----------

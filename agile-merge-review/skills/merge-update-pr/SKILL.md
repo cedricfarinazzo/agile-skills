@@ -13,7 +13,7 @@ On Codex this sub-skill runs inline under `agile-11-merge-train` with `concurren
 
 ## Purpose
 
-Bring a PR branch up to date with main and push. Resolve conflicts by understanding both sides — never blindly take one.
+Bring a PR branch up to date with its base and push. `main` below means the PR's base branch: `gh pr view <N> --json baseRefName`, else the configured `base-branch`, else the repo default. Resolve conflicts by understanding both sides — never blindly take one.
 
 **Input:** PR number or branch name from args; ask if neither is given.
 
@@ -25,7 +25,7 @@ Bring a PR branch up to date with main and push. Resolve conflicts by understand
 3. `git merge --no-ff origin/main -m "chore: merge main into <branch>"` — the `-m` is consumed only if a merge commit is actually created. **Detect the outcome from stdout, not the exit code** (an auto-resolved merge also exits 0): `Already up to date.` vs `Merge made by the 'ort' strategy.` vs conflict markers.
 4. **On conflicts:** `git diff --name-only --diff-filter=U`, then for each file read it, understand both sides, and write the semantically correct merge. **Never `git checkout --ours` / `--theirs` without reading both sides** — taking one side wholesale to make the conflict go away silently drops the other side's change.
    - Documentation tables (coverage tables, run-command sections) and append-only structures (dict/list literals, include lists, beat schedules, route tables): **keep every entry from both sides**, chronological order — earlier ticket first, matching merge order on `main`.
-   - Genuinely ambiguous conflict → explain both sides and ask before resolving.
+   - Genuinely ambiguous conflict → `git merge --abort` and return **Conflict still open**, explaining both sides and what would decide between them. Ask only when a person invoked this skill directly.
    - Then `git add <file>` and **`GIT_EDITOR=true git merge --continue`** — `git merge --continue` does not accept `--no-edit` and will hang on the editor in a non-interactive environment without it.
 5. **Lint-after-rebase gate — mandatory whenever a merge commit was created**, including when conflicts auto-resolved cleanly: a textual merge leaves artifacts linters reject (a formatter collapsing a multi-line ternary, a duplicated import block). Run the linters/formatters covering the touched paths; the commands live in the consumer repo's `CLAUDE.md/AGENTS.md`.
    - **A hand-resolved conflict needs the tests too, not just the linters.** Lint cannot see a resolution that dropped one side's contribution from an expression — the result is clean and silently wrong. Run the touched tiers' tests on the MERGED tree before pushing. Where both sides edited one expression in OPPOSITE directions (one adding a term, one removing another), the correct result matches neither side's version: it carries both contributions.

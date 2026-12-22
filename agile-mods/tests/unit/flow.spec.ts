@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { laneOf, noteCall, noteTokens } from '../../hooks/state/agents.ts'
 import { applyJira, applyPrs, EMPTY, type Board } from '../../hooks/state/board.ts'

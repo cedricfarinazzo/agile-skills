@@ -2,6 +2,8 @@ import json
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(__file__))
 import session_usage as su
 
@@ -33,7 +35,9 @@ def test_resumed_transcript_is_not_double_counted(tmp_path):
 
 def test_cost_uses_cache_read_rate_and_ignores_unknown_models():
     usage = {"cache_read_input_tokens": 1_000_000}
-    assert su.cost("claude-opus-x", usage, su.DEFAULT_PRICES) == 0.5
+    assert su.cost("claude-opus-x", usage, su.DEFAULT_PRICES) == pytest.approx(0.2)
+    assert su.cost("claude-fable-5-2", usage, su.DEFAULT_PRICES) == pytest.approx(0.2)
+    assert su.cost("claude-haiku-5-5", usage, su.DEFAULT_PRICES) == pytest.approx(0.01)
     assert su.cost("mystery", usage, su.DEFAULT_PRICES) == 0.0
 
 

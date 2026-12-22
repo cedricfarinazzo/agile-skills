@@ -37,7 +37,7 @@ claude --plugin-dir ./agile-skills/<plugin>   # one plugin dir at a time
 ## Rules that are easy to break
 
 - **Never drop a `Triggers:` phrase** from a skill `description`. Rewording is fine; subtracting a trigger silently breaks auto-invocation.
-- **A skill has exactly three frontmatter fields:** `name` (equal to its directory), `description`, and `user-invocable` on user-facing skills. Sub-skills use `user-invocable: false`.
+- **A skill uses at most three frontmatter fields:** `name` (equal to its directory), `description`, and the optional `user-invocable`. The `implement-*` sub-skills set it to `false`; omitting it means `true`.
 - **Add or remove an orchestrator dispatch point and its `agents/` file in the same change.** Every agent has `name`, `description`, `model`, `effort` and an explicit `tools` list.
 - **Say a thing once.** A skill is a short guide for a capable model, not a rulebook. Do not restate a rule in several sections.
 - **Write MCP tools fully qualified**, for example `mcp__atlassian__getJiraIssue`.
@@ -101,12 +101,12 @@ claude plugin validate .                      # marketplace
 claude plugin validate ./<plugin>             # each plugin you touched
 python3 .github/scripts/check-parity.py       # names and versions across manifests
 python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-cd agile-mods && bun test && claude plugin test ./agile-mods   # if you touched agile-mods
+(cd agile-mods && bun test) && claude plugin test ./agile-mods   # if you touched agile-mods
 python3 docs/img/generate-icons.py     # icons: edit the shape in the script, then rerun
 bun docs/img/generate.ts                      # root pictures, after the cycle, drain or train flow changes
 ```
 
-The verify block in CLAUDE.md (agent files against dispatch points, Confluence section identical everywhere, frontmatter complete) catches the regressions the validators miss. A bundled script's tests sit beside it; run `python3 -m pytest <dir>`.
+The verify block in CLAUDE.md (agent files against dispatch points, Confluence section identical everywhere, frontmatter complete) catches the regressions the validators miss. A bundled script's tests sit beside it; run `python3 -m pytest <dir>`, as CI does.
 
 ## Docs
 

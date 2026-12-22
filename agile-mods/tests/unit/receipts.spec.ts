@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { MAX_RECEIPTS, isContractAgent, keepReceipt, receiptIssues, receiptsText, type Receipt } from '../../hooks/state/receipts.ts'
 
@@ -18,6 +19,7 @@ describe('receipts', () => {
 
   test('pr-reviewer needs a reviewed sha', () => {
     expect(receiptIssues('agile-merge-review:pr-reviewer', '## PR #3 Review\nlint error is pre-existing')).toEqual(['no reviewed sha'])
+    for (const line of ['Reviewed sha: `abc1234`', '**Reviewed sha:** `abc1234`', '**Reviewed sha**: abc1234']) expect(receiptIssues('agile-merge-review:pr-reviewer', line)).toEqual([])
   })
 
   test('only the three agent plugins carry the contract', () => {

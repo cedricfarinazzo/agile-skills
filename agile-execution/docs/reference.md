@@ -6,7 +6,7 @@
 
 | Skill | Role |
 |---|---|
-| `implement-validate` | Repo-scope check and readiness score: pass, out-of-scope, rejected (Needs Info) or critical-park |
+| `implement-validate` | Repo-scope check and readiness criteria: pass, out-of-scope, rejected (Needs Info) or critical-park |
 | `implement-plan` | Reads ADR, Specs, PRD and linked bugs; produces the file-level plan and AC→test map, posted as the `🤖 plan` marker |
 | `implement-code` | Branch, implement per ADR and Specs with all-AC tests, gate green, commit, push. Also the fix pass. Sequential gate: lint, unit, integration, e2e, fresh-DB migration. Concurrent: stack-free local, integration and e2e in CI |
 | `implement-pr` | Opens or updates the PR linked to the ticket, with AC coverage, ADR compliance and `Test tiers` sections |
@@ -31,7 +31,7 @@ One per dispatch point, sized to the phase. Each invokes its sub-skill through t
 
 The orchestrator runs no phase's work itself. Every phase, including `implement-review`, runs in its named agent and returns a **receipt**. The orchestrator checks it against git, `gh` and Jira before advancing. For a large PR it first fans out read-only `review-lens` evidence, then `self-reviewer` validates, aggregates and publishes.
 
-A receipt is re-dispatched when a validate `pass` has no score breakdown, a review's files-read list differs from the PR diff, or the receipt is contradicted by ground truth.
+A receipt is re-dispatched when a validate `pass` has no per-criterion breakdown, a review's files-read list differs from the PR diff, or the receipt is contradicted by ground truth.
 
 ## CI waits
 

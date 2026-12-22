@@ -27,7 +27,7 @@ export function receiptIssues(agentType: string, text: string): string[] {
   if (blocked && !/^(none|no|false|null|-|—|\[\])$/i.test(blocked)) issues.push(`blocked: ${blocked.slice(0, 80)}`)
   const unapplied = text.match(/^\W*unapplied_mutations\W*[:=]\s*(.+)$/im)?.[1]?.trim()
   if (unapplied && !/^(none|no|\[\]|-|—|0)$/i.test(unapplied)) issues.push(`unapplied_mutations: ${unapplied.slice(0, 80)}`)
-  if (agent === 'pr-reviewer' && !/Reviewed sha:\s*`?[0-9a-f]{7,40}/i.test(text)) issues.push('no reviewed sha')
+  if (agent === 'pr-reviewer' && !/Reviewed sha\W{1,8}[0-9a-f]{7,40}/i.test(text)) issues.push('no reviewed sha')
   return issues
 }
 

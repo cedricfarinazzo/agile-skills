@@ -19,7 +19,7 @@ The loop parks that one ticket, asks one consolidated question, and keeps workin
 | Exit | Result |
 |---|---|
 | Ticket targets another repo | Skipped as out-of-scope |
-| Under-specified: readiness score under 6, no acceptance criteria, no DoD, or a blocking unknown | Back to Needs Info with what is missing. With `needs-info-status-name` unset it stays in `To Do` labelled `needs-info` |
+| Under-specified: fewer than 5 of the 7 readiness criteria met, no acceptance criteria, no DoD, or a blocking unknown | Back to Needs Info with what is missing. With `needs-info-status-name` unset it stays in `To Do` labelled `needs-info` |
 | Self-review not converging after more than 3 review→fix cycles | PR left open with a 🤖 blocked comment; ticket skipped |
 
 ## A wrong ticket is corrected in the open

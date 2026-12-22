@@ -1,3 +1,4 @@
+/// <reference path="../bun.d.ts" />
 import { describe, expect, test } from 'bun:test'
 import { EMPTY, applyJira } from '../../hooks/state/board.ts'
 import { dotsDone, liveOf, phaseOf, STALE_MS } from '../../hooks/state/phase.ts'

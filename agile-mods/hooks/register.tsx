@@ -1,6 +1,6 @@
 /* @jsx h */
 import type { EngineInterface, ProcessRunResult, Register, RenderNode } from 'claude-code'
-import { EMPTY, POINTS_FIELD, TICKET_KEY, applyJira, dispatchText, markerTargets, pruned, nextPageOf, applyPrs, applyRuns, cloudIdOf, jqlOf, judged, issuesOf, keysOf, loadBoard, observeStart, parkedOf, pointsFieldOf, sampled, stallsOf, stampCosts, withKeys, type Board } from './state/board.ts'
+import { EMPTY, POINTS_FIELD, TICKET_KEY, applyJira, dispatchText, markerTargets, pruned, nextPageOf, applyPrs, applyRuns, baseBranchOf, cloudIdOf, costOf, jqlOf, judged, issuesOf, keysOf, loadBoard, observeStart, parkedOf, pointsFieldOf, sampled, stallsOf, stampCosts, withKeys, type Board } from './state/board.ts'
 import { TABS, alertRow, chartCells, chartGlyphs, consoleRows, offersOf, rasterCells, statusText, tabOf, type Coverage, type Ctx, type Row, type Tab } from './state/console.ts'
 import { isBuildWork, keepRefusal, prHeadOf, ruleOf, ticketBudgetDenial, type Refusal } from './state/guards.ts'
 import { offerText, ticketBudgetOpen, type Offer } from './state/bypass.ts'
@@ -8,9 +8,9 @@ import { configOf, limitsLine, modesLine, repoConfigOf, tightened, type GuardCon
 import { filesTargets, withFiles, withRun, withSpend, withTokens, withoutLedger } from './state/flow.ts'
 import { laneOf, noteCall, noteTokens, type Stats } from './state/agents.ts'
 import { liveOf } from './state/phase.ts'
-import { modelOf, modelOfId, movedCost, strongTicket, ticketOfText, ticketsOfText, usdOf, withCost } from './state/cost.ts'
+import { DEAREST, modelOf, modelOfId, movedCost, strongTicket, ticketOfText, ticketsOfText, usdOf, withCost } from './state/cost.ts'
 import { EMPTY_RETRO, loadRetro, retroDrain, retroEnd, retroStart, retroText, type Retro } from './state/retro.ts'
-import { agentTypeOf, allowancesNow, branchOf, coverageOf, guardedCall, guardsAfter, guardsAllow, guardsCheck, guardsConfigure, guardsPrune, guardsReset, guardsStart, loopRunning } from './guards.ts'
+import { agentTypeOf, allowancesNow, branchOf, coverageOf, guardedCall, guardsAfter, guardsAllow, guardsBase, guardsCheck, guardsConfigure, guardsPrune, guardsReset, guardsStart, loopRunning } from './guards.ts'
 import type { Usage } from './state/flow.ts'
 import { argsOf, type Compare, type Finished, type Host, type PrRow, type RunRow } from './host.ts'
 import { RECEIPTS_COMMAND, receiptsAfter, receiptsCommand, receiptsNow, receiptsReset, receiptsStart } from './receipts.ts'
@@ -127,9 +127,9 @@ function hostOf($: EngineInterface): Host {
     branch: dir => $.process.run(['git', '-C', dir, 'rev-parse', '--abbrev-ref', 'HEAD'], { timeoutMs: 5_000 })
       .then(r => (r.exitCode === 0 ? r.stdout.trim() : undefined), () => undefined),
     prs: async () => parsed<PrRow[]>(await gh($.process.run(['gh', 'pr', 'list', '--state', 'all', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,state,createdAt,mergedAt,url,additions,deletions'], GH_TIMEOUT))),
-    runs: async () => parsed<RunRow[]>(await gh($.process.run(['gh', 'run', 'list', '--limit', '100', '--json', 'databaseId,headSha,status,conclusion,workflowName,createdAt'], GH_TIMEOUT))),
+    runs: async () => parsed<RunRow[]>(await gh($.process.run(['gh', 'run', 'list', '--limit', '100', '--json', 'databaseId,headSha,status,conclusion,workflowName,event,createdAt'], GH_TIMEOUT))),
     prView: async pr => (PR_NUMBER.test(String(pr)) ? parsed(await gh($.process.run(['gh', 'pr', 'view', String(pr), '--json', 'headRefOid,state'], GH_TIMEOUT))) : undefined),
-    runsOn: async sha => (SHA.test(sha) ? parsed<RunRow[]>(await gh($.process.run(['gh', 'run', 'list', '--commit', sha, '--limit', '50', '--json', 'databaseId,headSha,status,conclusion,workflowName,createdAt'], GH_TIMEOUT))) : undefined),
+    runsOn: async sha => (SHA.test(sha) ? parsed<RunRow[]>(await gh($.process.run(['gh', 'run', 'list', '--commit', sha, '--limit', '50', '--json', 'databaseId,headSha,status,conclusion,workflowName,event,createdAt'], GH_TIMEOUT))) : undefined),
     pushBranch: dir => $.process.run(['git', '-C', dir, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{push}'], { timeoutMs: 5_000 })
       .then(r => (r.exitCode === 0 ? r.stdout.trim().replace(/^[^/]+\//, '') : undefined), () => undefined),
     onlyMerges: async (dir, head, ref, baseRef) => {
@@ -335,7 +335,7 @@ function soon($: EngineInterface) {
 const ORCHESTRATOR = /(^|:)(agile-10-implement|agile-11-merge-train|agile-sprint-drain)$/
 const WRITES = /\b(gh\s+(pr|run|api)\b|git\s+push\b)/
 const writes = (tool: string, args: Record<string, unknown>) =>
-  (tool === 'Bash' && WRITES.test(String(args.command ?? ''))) || /^mcp__.+__(transitionJiraIssue|editJiraIssue|addCommentToJiraIssue|createJiraIssue|create_pull_request|merge_pull_request|update_pull_request)$/.test(tool)
+  (tool === 'Bash' && WRITES.test(String(args.command ?? ''))) || /^mcp__.+__(transitionJiraIssue|editJiraIssue|addCommentToJiraIssue|addOrEditJiraIssueComment|createJiraIssue|executeWrite|create_pull_request|merge_pull_request|update_pull_request)$/.test(tool)
 
 /** Reads the cost ledger: the loop's spend, and the cost at each drain pass boundary that has none yet. */
 async function meter($: EngineInterface) {
@@ -388,7 +388,7 @@ function saveRetro($: EngineInterface, next: Retro) {
 
 /** A ticket a cap bypass covered is over: done, parked, or its PR merged. */
 const ticketEnded = (key: string) => {
-  const t = board.tickets[key]
+  const t = board.tickets[key] ?? board.carried?.[key]
   return t?.category === 'done' || !!t?.parked || board.prOrder.some(n => board.prs[n]?.key === key && board.prs[n]?.merged)
 }
 
@@ -454,16 +454,19 @@ export const register: Register = (on, options) => {
     await guardsStart(host, r.cwd)
     // agile-10-implement's story-points-field and cloudId, pinned in the consumer repo's AGENTS.md or CLAUDE.md
     // the guard settings there too, read once now and applied only where stricter: the loop can edit those files
+    let base: string | undefined
     for (const file of ['AGENTS.md', 'CLAUDE.md']) {
       const text = await $.fs.read(`${r.cwd}/${file}`).catch(() => '')
       pointsField = pointsField === POINTS_FIELD ? (pointsFieldOf(text) ?? pointsField) : pointsField
       cloudId ??= cloudIdOf(text)
+      base ??= baseBranchOf(text)
       const repo = tightened(config, repoConfigOf(text))
       config = repo.config
       configNotes = [...configNotes, ...repo.notes.map(n => `${file}: ${n}`)]
     }
     cap = config.ticketBudgetUsd
     guardsConfigure(config)
+    guardsBase(base)
     await receiptsStart(host)
     await $.command.register({
       name: 'agile-board',
@@ -547,7 +550,7 @@ export const register: Register = (on, options) => {
     let offer: Offer | undefined
     // the tickets a build call names, among those the board knows; with none named, the ticket its agent
     // works, or the branch a PR is opened for. A cost counted so far is an estimate
-    const named = [...new Set((dispatchText(args) + ' ' + String(args.command ?? '')).match(new RegExp(TICKET_KEY.source, 'g')) ?? [])].filter(k => board.tickets[k])
+    const named = [...new Set((dispatchText(args) + ' ' + String(args.command ?? '')).match(new RegExp(TICKET_KEY.source, 'g')) ?? [])].filter(k => board.tickets[k] || board.carried?.[k])
     const gate = config.modes.ticketBudget
     let over: ReturnType<typeof ticketBudgetDenial>
     if (cap > 0 && gate !== 'off') {
@@ -561,11 +564,11 @@ export const register: Register = (on, options) => {
       }
       const allowed = allowancesNow()
       const input = {
-        cost: (k: string) => board.tickets[k]?.cost?.usd ?? 0,
+        cost: (k: string) => costOf(board, k),
         cap,
         named,
         ...(own && { own }),
-        capped: board.order.filter(k => (board.tickets[k]?.cost?.usd ?? 0) >= cap && !ticketEnded(k)),
+        capped: [...board.order, ...Object.keys(board.carried ?? {})].filter(k => costOf(board, k) >= cap && !ticketEnded(k)),
       }
       over = ticketBudgetDenial({ ...input, allowed: k => ticketBudgetOpen(allowed, k) }, e.tool, args)
       // let through only because a person allowed it: logged and counted, never told to the model
@@ -763,7 +766,7 @@ async function workerOf(host: Host, id: string, type: string): Promise<Worker> {
  * is shown to work, else is shared by the tickets it was dispatched for.
  */
 async function countRequest(host: Host, id: string, type: string, usage: Usage & { model?: string }, now: number) {
-  const model = modelOfId(usage.model) ?? modelOf(type) ?? 'opus'
+  const model = modelOfId(usage.model) ?? modelOf(type) ?? DEAREST
   const w = await workerOf(host, id, type)
   const ms = w.at === undefined ? 0 : now - w.at
   w.at = now

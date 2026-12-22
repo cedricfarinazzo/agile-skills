@@ -60,7 +60,7 @@ Not done until all of these hold on the latest pushed commit. If any applicable 
 
 ## Fix pass (re-invoked after `implement-review`)
 
-Fix **every** numbered finding — Critical *and* Minor; Minor is a severity, not a deferral. The only acceptable unfixed finding is genuinely separate work (see the mid-phase test: would a reviewer accept the ticket as done without it?), never one that is merely more effort or touches more files: file a follow-up ticket inline and note it in the PR. **Point that ticket at creation** on the project's normal estimation scale — it never passes back through refinement, so unpointed here is unpointed forever; if it genuinely cannot be sized yet, label it `unsized` with a one-line reason rather than leaving the field empty. Re-read the changed files afterwards (fixes introduce bugs), then re-run the mode's gate green.
+Fix **every** numbered finding — ❌ blockers *and* ⚠️ warnings; a warning is a severity, not a deferral. The only acceptable unfixed finding is genuinely separate work (see the mid-phase test: would a reviewer accept the ticket as done without it?), never one that is merely more effort or touches more files: file a follow-up ticket inline with `mcp__atlassian__createJiraIssue` and note it in the PR; when your tools do not include it, return the ticket (summary, reason, points) as an `unapplied_mutations` entry for the orchestrator to create. **Point that ticket at creation** on the project's normal estimation scale — it never passes back through refinement, so unpointed here is unpointed forever; if it genuinely cannot be sized yet, label it `unsized` with a one-line reason rather than leaving the field empty. Re-read the changed files afterwards (fixes introduce bugs), then re-run the mode's gate green.
 
 ## Commit and push
 
@@ -76,7 +76,7 @@ Confirm with `git show --stat HEAD` that every expected file is there and `git s
 
 ## Marker — mandatory, exact format
 
-Post via `mcp__atlassian__addCommentToJiraIssue` (`contentFormat="markdown"`). The comment **must begin with the literal HTML comment** or resume detection (which greps `🤖 <!-- agile:phase=... -->`) misses it and the phase re-runs. The gate receipt — each command with its **real exit code**, plus any `DEFERRED TO CI` line — is what the orchestrator verifies against the pushed branch; a marker asserting green with no per-command exit codes fails the gate, and one asserting AC coverage with no `Mutation:` line fails it too. Never delete prior markers.
+Post via `mcp__atlassian__addOrEditJiraIssueComment` (older servers: `mcp__atlassian__addCommentToJiraIssue`) (`contentFormat="markdown"`). The comment **must begin with the literal HTML comment** or resume detection (which greps `🤖 <!-- agile:phase=... -->`) misses it and the phase re-runs. The gate receipt — each command with its **real exit code**, plus any `DEFERRED TO CI` line — is what the orchestrator verifies against the pushed branch; a marker asserting green with no per-command exit codes fails the gate, and one asserting AC coverage with no `Mutation:` line fails it too. Never delete prior markers.
 
 ```
 🤖 <!-- agile:phase=implement --> **implement — agile-10-implement — <YYYY-MM-DD>**

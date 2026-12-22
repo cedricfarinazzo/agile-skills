@@ -8,6 +8,7 @@ Don't reopen these without the maintainer.
 
 **Trust**
 - A guard never takes the model's word. It checks GitHub, git and the engine at the moment of the call. A receipt, a banner or a report line never turns a guard on, off or green.
+- A call a guard covers is found by its words (`ghCommandsOf`, `gitCommandsOf`), never one spelling: `gh pr merge --squash 42` is the same merge as `gh pr merge 42 --squash`. A merge that names no PR number is refused, not let through.
 - A gate that cannot read its source refuses. When the hook throws, guarded calls are refused (the `.catch` on `tool.call`).
 
 **Review credit** (`hooks/state/review.ts`, `guardsAfter`)
@@ -61,7 +62,7 @@ Don't reopen these without the maintainer.
 - A merge bypass covers one PR at one head, for 30 minutes, and never waives the pin: the merge must pin the allowed head. No head known means no offer.
 - A fix bypass is one round, for 30 minutes.
 - The ticket cap holds every build call to the tickets it names; the ticket its agent works counts beside them, so naming a decoy gets nothing; one opening a PR is held to the branch it opens (`--head`, `head=`, else the checked-out branch where it runs), and is refused when it can be tied to no ticket while any is over. Never let "names no ticket" mean "not held": that is how a model gets past it.
-- A ticket-cap bypass covers calls naming that one ticket until it is done, parked or merged. There is no run-wide budget, so no ticketless bypass.
+- A ticket-cap bypass covers calls naming that ticket, alone or with tickets under their cap, until it is done, parked or merged. There is no run-wide budget, so no ticketless bypass.
 - `allowBypass: false` ignores stored bypasses.
 - Every refusal that offers a bypass ends by telling the loop to report blocked and wait, never to hand the command to the person.
 
@@ -71,6 +72,7 @@ Don't reopen these without the maintainer.
 - A dispatch's description and prompt are model-written, so only a claim. What a subagent is shown to work (a state-changing call naming exactly one ticket: a Jira write, a push or checkout of a branch, a PR create/edit/merge) outranks it, and the first call that contradicts the claim moves all the agent has cost onto that ticket. Reads never move cost: a decoy mention would otherwise park an agent's cost on another ticket. Evidence from a shell line comes only from a command that itself starts with `git` or `gh` (`commandsOf` splits outside quotes and comments): a word in an `echo`, a string or a comment is no evidence. A Jira write on a decoy is still a real, visible side effect the model can fabricate; the Guards-tab warning is how that is seen, not a proof. Never infer a ticket from prose in a file or command output, only from the call's arguments.
 - A subagent that names no ticket and shows none is counted as unattributed, never dropped: a cost nobody can see is worse than one that is visible and on no ticket. It moves onto a ticket the moment its work shows one.
 - The cap reads the cost counted so far, which is updated per request: a build call can overshoot by the request in flight. That is the "acts on the next call" limit, not a gap to close.
+- A cost outlives its ticket's place on the board: a new drain or a past sprint moves it to `carried`, and only a new run or a reset clears it.
 - The median and cost per line count merged tickets only; the run total counts all.
 - Lines come from `gh pr list` (`additions`, `deletions`), not the files call, so a PR merged before anyone read its files still has them.
 

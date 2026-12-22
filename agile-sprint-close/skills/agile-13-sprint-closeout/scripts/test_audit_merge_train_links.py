@@ -69,6 +69,15 @@ def test_each_named_pattern_extracts_its_own_shape(pattern_name, body):
     assert pattern_name in {name for name, _ in audit.PATTERNS}
 
 
+def test_a_link_the_train_failed_to_create_is_expected():
+    """The failure is the case Phase 6.5 exists for: it must reach the table as a FAIL, not vanish."""
+    body = "Jira link failed: relates to PROJ-123 — 403 from Jira."
+    pairs = audit.build_pairs({"PROJ-100": [body]}, key_prefix=PREFIX)
+    assert [(p.from_key, p.to_key) for p in pairs] == [("PROJ-100", "PROJ-123")]
+    assert audit.verify(pairs, lambda _k: [])[0].ok is False
+    assert audit.verify(pairs, lambda _k: _links(_outward("PROJ-123")))[0].ok is True
+
+
 def test_the_prose_pattern_is_scoped_to_its_related_section():
     """A key in a `### Related` section is an announcement; the same key elsewhere in
     the comment is not. Without scoping, a postmortem merely MENTIONING a sibling mints an
@@ -151,7 +160,7 @@ def test_a_missing_link_is_a_FAIL_naming_why():
     pair = audit.Pair("PROJ-100", "PROJ-123", "relates")
     rows = audit.verify([pair], lambda _k: [])
     assert rows[0].ok is False
-    assert "announced but not found" in rows[0].detail
+    assert "expected but not found" in rows[0].detail
 
 
 def test_a_reader_that_RAISES_is_a_fail_carrying_the_reason():
@@ -164,7 +173,7 @@ def test_a_reader_that_RAISES_is_a_fail_carrying_the_reason():
     rows = audit.verify([audit.Pair("PROJ-100", "PROJ-123", "relates")], _boom)
     assert rows[0].ok is False
     assert "403 Forbidden" in rows[0].detail
-    assert "announced but not found" not in rows[0].detail
+    assert "expected but not found" not in rows[0].detail
 
 
 # ── the table Phase 6.5 pastes ──
@@ -193,7 +202,7 @@ def test_every_row_carries_PASS_or_FAIL_and_its_link_id():
             audit.Pair("PROJ-200", "PROJ-201", "relates"),
             ok=False,
             link_id=None,
-            detail="announced but not found",
+            detail="expected but not found",
         ),
     ]
     out = _rendered(rows)
@@ -347,7 +356,7 @@ def test_the_prose_shape_is_covered_because_the_documented_literal_is_not_always
 
 def test_a_comments_dump_with_NO_link_data_says_so_instead_of_accusing_the_board(tmp_path, capsys):
     """Offline, with no `.links.json` sidecar, every row must read "read failed", not
-    "announced but not found" — different facts this script exists to keep apart. The reader
+    "expected but not found" — different facts this script exists to keep apart. The reader
     used to answer `[]` for every key, so a healthy board came back as FAILs claiming missing
     links, an accusation from having checked nothing.
 
@@ -365,7 +374,7 @@ def test_a_comments_dump_with_NO_link_data_says_so_instead_of_accusing_the_board
     assert code == 1
     assert "read failed" in out
     assert "no link data" in out
-    assert "announced but not found" not in out, (
+    assert "expected but not found" not in out, (
         "nothing was checked, so nothing may be reported as missing"
     )
 
