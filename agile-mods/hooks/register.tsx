@@ -1,6 +1,6 @@
 /* @jsx h */
 import type { EngineInterface, ProcessRunResult, Register, RenderNode } from 'claude-code'
-import { EMPTY, POINTS_FIELD, TICKET_KEY, applyJira, dispatchText, markerTargets, pruned, nextPageOf, applyPrs, applyRuns, baseBranchOf, cloudIdOf, costOf, jqlOf, judged, issuesOf, keysOf, loadBoard, observeStart, parkedOf, pointsFieldOf, sampled, stallsOf, stampCosts, withKeys, type Board } from './state/board.ts'
+import { EMPTY, POINTS_FIELD, TICKET_KEY, applyJira, dispatchText, keysOfPr, markerTargets, pruned, nextPageOf, applyPrs, applyRuns, baseBranchOf, cloudIdOf, costOf, jqlOf, judged, issuesOf, keysOf, loadBoard, observeStart, parkedOf, pointsFieldOf, sampled, stallsOf, stampCosts, withKeys, type Board } from './state/board.ts'
 import { TABS, alertRow, chartCells, chartGlyphs, consoleRows, offersOf, rasterCells, statusText, tabOf, type Coverage, type Ctx, type Row, type Tab } from './state/console.ts'
 import { isBuildWork, keepRefusal, prHeadOf, ruleOf, ticketBudgetDenial, type Refusal } from './state/guards.ts'
 import { offerText, ticketBudgetOpen, type Offer } from './state/bypass.ts'
@@ -389,7 +389,7 @@ function saveRetro($: EngineInterface, next: Retro) {
 /** A ticket a cap bypass covered is over: done, parked, or its PR merged. */
 const ticketEnded = (key: string) => {
   const t = board.tickets[key] ?? board.carried?.[key]
-  return t?.category === 'done' || !!t?.parked || board.prOrder.some(n => board.prs[n]?.key === key && board.prs[n]?.merged)
+  return t?.category === 'done' || !!t?.parked || board.prOrder.some(n => board.prs[n]?.merged && keysOfPr(board.prs[n]).includes(key))
 }
 
 const bypassTail = (offer: Offer) =>

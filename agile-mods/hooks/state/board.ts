@@ -43,7 +43,9 @@ export type Ticket = {
 
 export type Pr = {
   number: number
+  /** Its first ticket; `keys` lists every ticket it delivers, that one included. */
   key?: string
+  keys?: string[]
   /** `OPEN`, `MERGED` or `CLOSED`, as gh reports it. */
   state?: string
   merged?: boolean
@@ -182,6 +184,16 @@ const withTicket = (board: Board, key: string, patch: Partial<Ticket>): Board =>
   }
 }
 
+/** Every ticket a PR delivers. */
+export const keysOfPr = (pr: Pr | undefined): string[] => pr?.keys ?? (pr?.key ? [pr.key] : [])
+
+/** The tickets a branch and title name: the first key, then the others of its project, so `UTF-8` or `SHA-256` is not one. */
+export function keysIn(text: string): string[] {
+  const all = [...new Set([...text.matchAll(new RegExp(TICKET_KEY.source, 'g'))].map(m => m[0]))]
+  const project = all[0]?.split('-')[0]
+  return all.filter(k => k.split('-')[0] === project)
+}
+
 const withPr = (board: Board, number: number, patch: Partial<Pr>): Board => {
   const known = board.prs[number]
   const next: Board = {
@@ -189,8 +201,7 @@ const withPr = (board: Board, number: number, patch: Partial<Pr>): Board => {
     prs: { ...board.prs, [number]: { ...known, ...patch, number } },
     prOrder: known ? board.prOrder : [...board.prOrder, number],
   }
-  const key = patch.key ?? known?.key
-  return key ? withTicket(next, key, { pr: number }) : next
+  return keysOfPr(next.prs[number]).reduce((b, key) => withTicket(b, key, { pr: number }), next)
 }
 
 const currentPass = (board: Board) => (board.drain?.outcome === 'running' ? board.passes?.at(-1) : undefined)
@@ -294,15 +305,16 @@ export function applyPrs(prior: Board, rows: PrRow[], now: number): Board {
   let board: Board = { ...prior, gh: { at: now }, history }
   for (const row of rows) {
     if (typeof row.number !== 'number') continue
-    const key = (str(row.headRefName) + ' ' + str(row.title)).match(TICKET_KEY)?.[0]
+    const keys = keysIn(str(row.headRefName) + ' ' + str(row.title))
+    const key = keys[0]
     const createdAt = time(row.createdAt)
-    const relevant = row.state === 'OPEN' || board.prs[row.number] || (key && board.tickets[key]) || (board.since !== undefined && createdAt !== undefined && createdAt >= board.since)
+    const relevant = row.state === 'OPEN' || board.prs[row.number] || keys.some(k => board.tickets[k]) || (board.since !== undefined && createdAt !== undefined && createdAt >= board.since)
     if (!relevant) continue
     const repo = str(row.url).match(/^(https:\/\/[^\s]+?)\/pull\/\d+$/)?.[1]
     if (repo && !board.repo) board = { ...board, repo }
     const mergedAt = time(row.mergedAt)
     board = withPr(board, row.number, {
-      ...(key && { key }),
+      ...(key && { key, keys }),
       ...(row.state && { state: row.state }),
       merged: row.state === 'MERGED',
       ...(SHA.test(str(row.headRefOid)) && { head: str(row.headRefOid) }),
@@ -463,7 +475,7 @@ export function pruned(board: Board, returned: Set<string>): Board {
   for (const k of keep) tickets[k] = board.tickets[k]!
   const dropped = board.prOrder.filter(n => {
     const p = board.prs[n]!
-    return p.state !== 'OPEN' && (!p.key || !keep.has(p.key))
+    return p.state !== 'OPEN' && !keysOfPr(p).some(k => keep.has(k))
   })
   const prs: Board['prs'] = {}
   const prOrder = board.prOrder.filter(n => !dropped.includes(n))

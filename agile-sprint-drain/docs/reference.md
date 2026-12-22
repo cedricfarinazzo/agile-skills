@@ -16,6 +16,8 @@ Blocker eligibility mirrors `agile-10-implement`'s dependency-graph gate: every 
 
 On Codex, plugin agent files are not registered. The workflow runs inline, passes `concurrency=0` to both child orchestrators while preserving `N`, and normalises every `dispatch` value to inline.
 
+With ticket groups, `N` counts groups. A PR that is green, reviewed and waits only for a person's approval gives its slot back, up to three. Groups live in `.git/agile-drain/groups.md` and `groups/`.
+
 ## Ledger
 
 The ledger is the one piece of state not re-derivable from Jira and `gh` each pass. Per remaining item: `id`, `type` (build | in-flight | pr), `fingerprint`, `stall_count`, `state` (actionable | human-blocked + reason). Loop level: `pass_count`, `K`, `MAX_PASSES`.

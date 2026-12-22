@@ -8,7 +8,7 @@ The drain dispatches two kinds of agent.
 
 | Agent | Model / effort | Runs |
 |---|---|---|
-| `build-session` | opus / low | One ticket, all phases inline, prompt cache shared across them. Build and merge sessions together never exceed `concurrency`. Runs `agile-10-implement` with `concurrency=0` and returns at `In Review` without waiting on CI |
+| `build-session` | opus / low | One leg of a [ticket group](groups.md) (about 8 points), all phases inline, prompt cache shared across them. Build and merge sessions together never exceed `concurrency`. Runs `agile-10-implement` with `concurrency=0` and returns with the branch pushed, without waiting on CI |
 | `merge-session` | sonnet / medium | One merge pass in a fresh context that never saw the authoring, so review stays independent. Runs `agile-11-merge-train` with `concurrency=0`. Dispatched only when a PR is actionable |
 
 While every PR is still in CI, the drain watches each run in the background itself rather than paying a session to poll.

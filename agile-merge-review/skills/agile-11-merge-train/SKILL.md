@@ -50,7 +50,7 @@ Optional repo name (default: current repo). Optional PR numbers: process only th
 ## Phase 0 — Gather
 
 1. `gh pr list --state open --json number,title,headRefName,baseRefName,mergeable,mergeStateStatus,isDraft,statusCheckRollup,labels --limit 50`
-2. Per open PR: pull the Jira key from the title (`[ABC-123]`) or branch (`feature/ABC-123`), then `mcp__atlassian__getJiraIssue` for summary, description, ACs, status (and `mcp__atlassian__listJiraIssueComments` where it returns no comments). Read the full ticket before the diff — the ticket is the spec; otherwise the review measures the diff against itself.
+2. Per open PR: pull every Jira key from the title (`[ABC-123]`), else the one in the branch (`feature/ABC-123`). A PR with several keys delivers all of them: below, "the ticket" means each one. Then `mcp__atlassian__getJiraIssue` for summary, description, ACs, status (and `mcp__atlassian__listJiraIssueComments` where it returns no comments). Read the full ticket before the diff — the ticket is the spec; otherwise the review measures the diff against itself.
    - **Note the `integration-deferred` label.** It marks a PR built under `agile-10-implement concurrency>1`: integration + e2e never ran locally, so 3e's fresh-CI-green gate is their sole gate. The missing local run is not a defect.
    - **A draft is not ready.** `isDraft` → leave it out of Phase 3 and report it `skipped: draft`; it stays in the collision map.
 3. `gh pr diff <N>` for every PR → build a `{file → [PRs]}` map.
@@ -173,7 +173,7 @@ Then `gh pr merge <N> --squash --match-head-commit <reviewed sha>` — the pin m
 
 ### 3g. Postmortem + Jira state
 
-Dispatch to `agile-merge-review:jira-postmortem` — mandatory even at 0 issues. It posts the structured findings comment and handles the Done transition; do not duplicate that inline.
+Dispatch to `agile-merge-review:jira-postmortem` — mandatory even at 0 issues, once per ticket of the PR. It posts the structured findings comment and handles the Done transition; do not duplicate that inline.
 
 - **Pass this PR's `conflict_map` entry verbatim**, including an empty `collisions: []` — not re-summarised into prose, not omitted when empty. The postmortem turns each collision into "this ticket should have been linked to `<other KEY>`".
 - **Create this PR's `Relates` links NOW, in this step** — one per entry in its `collisions` list, before advancing to the next PR, never deferred to an end-of-run pass (a train that stops early would never link):

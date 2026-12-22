@@ -3,7 +3,7 @@
 // reported (merge times, ticket status dates, PR files, the cost ledger, request usage), never the
 // model's answers.
 
-import type { Board, Pass, Stage, Tokens, Ticket } from './board.ts'
+import { keysOfPr, type Board, type Pass, type Stage, type Tokens, type Ticket } from './board.ts'
 import { withoutCosts } from './cost.ts'
 import { phaseOf, type Phase } from './phase.ts'
 
@@ -119,7 +119,7 @@ export const MIN_CYCLES = 5
  */
 export function agingOf(board: Board, now: number, live?: Record<string, Phase>): { items: AgingItem[]; p50?: number; p85?: number } {
   const open = board.prOrder.map(n => board.prs[n]!).filter(p => p.state === 'OPEN' && p.createdAt !== undefined)
-  const withPr = new Set(open.map(p => p.key).filter(Boolean))
+  const withPr = new Set(open.flatMap(keysOfPr))
   const prs: AgingItem[] = open.map(p => ({ id: `#${p.number}${p.key ? ` ${p.key}` : ''}`, kind: 'pr', where: p.step ?? 'open', age: now - p.createdAt! }))
   const tickets: AgingItem[] = board.order
     .map(k => board.tickets[k]!)
