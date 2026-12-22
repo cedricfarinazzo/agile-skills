@@ -8,6 +8,8 @@ user-invocable: true
 
 **On Codex:** run both orchestrators and all their phases inline (`concurrency=0`), whatever `dispatch` says; never dispatch or claim an agent.
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 ## Purpose
 
 Outer scheduler that removes the human from the implement ↔ merge alternation.

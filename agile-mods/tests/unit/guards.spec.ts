@@ -4,6 +4,7 @@ import { covers, END, howRead, parseReads, planChunks, readsOf, withReads, type 
 import { configOf, limitsLine, modesLine, repoConfigOf, tightened } from '../../hooks/state/config.ts'
 import { allow, ticketBudgetOpen, openOf, take3f, takeFix, BYPASS_MS } from '../../hooks/state/bypass.ts'
 import { guardedCall } from '../../hooks/guards.ts'
+import { argsOf } from '../../hooks/host.ts'
 import { sideDoorDenial, prHeadOf, ticketBudgetDenial, type TicketCapInput, FIX_ROUNDS, fixDenial, grantDenial, isBuildWork, isFixDispatch, mergeDenial, mergeFormProblem, mergeProblems, mergeTargetOf, pushDenial, pushPlanOf, ruleOf } from '../../hooks/state/guards.ts'
 
 const SHA = 'a'.repeat(40)
@@ -43,6 +44,33 @@ describe('grant backstop', () => {
     expect(grantDenial('agile-merge-review:jira-postmortem', 'mcp__atlassian__createIssueLink', {})).toContain('issue links')
     expect(grantDenial('agile-merge-review:jira-postmortem', 'mcp__atlassian__addCommentToJiraIssue', {})).toBeUndefined()
     expect(grantDenial('agile-merge-review:jira-postmortem', 'mcp__atlassian__executeWrite', { name: 'createJiraIssueLink' })).toContain('issue links')
+  })
+})
+
+describe('agile-forge, the gh of a Forgejo server', () => {
+  const line = (command: string) => argsOf({ command }) as { command: string }
+  test('a posting call is refused however it is spelled, and reads pass', () => {
+    const reviewer = (command: string) => grantDenial('agile-merge-review:pr-reviewer', 'Bash', line(command))
+    for (const command of ['agile-forge pr comment 4 -b x', '/p/bin/agile-forge pr review 4 --approve', '"agile-forge" pr comment 4 -b x', "agile-fo''rge pr comment 4 -b x", 'bash -c "agile-forge pr comment 4 -b x"', 'echo "$(agile-forge pr comment 4 -b x)"',
+      'X=agile-forge; $X pr comment 5 -b y', 'echo pr comment 5 | xargs agile-forge', 'agile-forge api repos/o/r/issues/4/comments -f body=x', 'agile-forge -R o/r pr comment 4 -b x', `git rebase -x'agile-forge pr comment 5 -b y' HEAD~1`, 'bash <<EOF\nagile-forge pr comment 5 -b y\nEOF']) {
+      expect(`${command}: ${reviewer(command)}`).toContain('never posts')
+    }
+    for (const command of ['agile-forge pr diff 4', 'agile-forge pr view 4 --json headRefOid', 'grep -rn "agile-forge pr comment" docs/', 'cat src/forge && ls forge', 'forge test --match-test x']) expect(reviewer(command)).toBeUndefined()
+  })
+  test('a merge is read, pinned and tied to one PR', () => {
+    expect(mergeTargetOf('Bash', line(`agile-forge pr merge 42 --squash --match-head-commit ${SHA}`))).toEqual({ pr: 42, head: SHA })
+    expect(mergeFormProblem(line('agile-forge pr merge --squash').command)).toContain('by PR number')
+    expect(guardedCall('Bash', line('agile-forge pr merge 42'))).toBe(true)
+  })
+  test('the server\'s other doors are shut in the loop', () => {
+    const door = (command: string) => sideDoorDenial('Bash', line(command))
+    for (const command of ['curl -X POST https://forge.example.com/api/v1/repos/o/r/pulls/4/merge -d {}', 'curl https://forge.example.com/api/v1/repos/o/r/pulls/$N/merge -d {}', 'fj pr merge 4', 'tea pr merge 4', 'agile-forge api -X POST repos/o/r/pulls/4/merge',
+      'curl -X PUT https://forge.example.com/api/v1/repos/o/r/contents/a', 'curl --request POST https://forge.example.com/api/v1/repos/o/r/branches', 'agile-forge api -X POST repos/o/r/contents/a', 'agile-forge frobnicate']) {
+      expect(`${command}: ${door(command)}`).toContain(': the loop ')
+    }
+    for (const command of ['agile-forge pr create --title x --body y', 'agile-forge run watch 9 --exit-status', 'agile-forge host', 'curl https://forge.example.com/api/v1/repos/o/r/pulls/4', 'grep -rn "/pulls/4/merge" docs/', 'agile-forge api repos/o/r/issues/4/comments -f body=x']) {
+      expect([command, door(command)]).toEqual([command, undefined])
+    }
   })
 })
 

@@ -131,6 +131,8 @@ Inside a loop, `guardSideDoor` keeps every write where the other guards can read
   - on a server named for GitHub, only read tools (`get_*`, `list_*`, `search_*`, `*_read`) and the comment, review and PR writes the loop uses;
   - on any other server, no snake_case write tool (`create_*`, `update_*`, `delete_*`, `push_*`, `merge_*`, …). This catches a GitHub server registered under another name; Atlassian's camelCase tools are not affected;
   - `push_files`-style tools are refused on any server.
+- **`agile-forge`** (agile-forge's gh for a Forgejo or Gitea server) is read as `gh` everywhere on this page.
+- **Forgejo's API by hand:** a write to `/api/v1/repos/…` with curl, or a merge through another client (`fj`, `tea`), is refused.
 - **Never:** `gh repo sync`, a merge through `gh api …/pulls/<n>/merge`, a `git` or `gh` word that is not one of their own commands (an alias could hide a push), `gh alias set`, `gh extension`, or a `GIT_CONFIG_*` override.
 
 ### Ticket cap
@@ -250,9 +252,9 @@ The drain's own banners are not read.
 
 ## What the mod reads, runs and sends
 
-Nothing goes to any host but GitHub (through your `gh` login) and Atlassian (through the session's MCP server). There is no telemetry. No credential is read from the environment or from files. State stays in the plugin's local store, one entry per repo, and `/agile-board reset` clears it.
+Nothing goes to any host but GitHub (through your `gh` login), or your Forgejo server in its place, and Atlassian (through the session's MCP server). There is no telemetry. On a Forgejo repository, the bundled `scripts/agile-forge` reads `FORGE_TOKEN` from the environment and sends it to `FORGE_URL` only; no other credential is read. State stays in the plugin's local store, one entry per repo, and `/agile-board reset` clears it.
 
-**Programs run.** Only `gh` and `git`, only to read. Each command is written out argument by argument in `hooks/register.tsx` and passed as an argument list, never through a shell. The only arguments taken from data are a PR number, a commit sha, a branch name or ref, each checked against a strict pattern first; file paths, rejected when they start with `-`; and a directory, used only as `git -C`.
+**Programs run.** Only `gh` and `git`, only to read, and `scripts/agile-forge`: once at start to tell which server holds the repository (no network), then in place of `gh` when that is `FORGE_URL`'s. Each command is written out argument by argument in `hooks/register.tsx` and passed as an argument list, never through a shell. The only arguments taken from data are a PR number, a commit sha, a branch name or ref, each checked against a strict pattern first; file paths, rejected when they start with `-`; and a directory, used only as `git -C`.
 
 | Command | Why | When |
 |---|---|---|

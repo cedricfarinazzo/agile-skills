@@ -115,7 +115,7 @@ READMEs follow the pattern in [docs/MAINTAINING.md](docs/MAINTAINING.md): a shor
 
 ## Security and secrets
 
-A skill, script or agent must not read a token from the environment or a file and send it anywhere. Reach Jira and Confluence through the Atlassian MCP tools, and keep bundled scripts offline. A plugin that needs a secret declares it as a `userConfig` option with `sensitive: true`.
+A skill, script or agent must not read a token from the environment or a file and send it anywhere. Reach Jira and Confluence through the Atlassian MCP tools, and keep bundled scripts offline. A plugin that needs a secret declares it as a `userConfig` option with `sensitive: true`. **One exception: `agile-forge/bin/agile-forge` and its copy `agile-mods/scripts/agile-forge`** read `FORGE_TOKEN` and send it to the server `FORGE_URL` names, because a command run from Bash gets no `userConfig` value. Nothing else may.
 
 ## License
 

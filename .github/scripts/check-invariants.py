@@ -80,6 +80,12 @@ def check(root, base=None):
     trees = {rel(p): m.group(0) for p in [readme, *[r for r in refs if r.name == "confluence-structure.md"]] if p.exists() and (m := tree.search(p.read_text()))}
     out += identical("Confluence tree", trees, 1) if trees else []
 
+    copies = {rel(p): p.read_text() for p in (root / "agile-forge/bin/agile-forge", root / "agile-mods/scripts/agile-forge") if p.exists()}
+    out += identical("forge", copies, 2) if copies else []
+    forge = {rel(p): m.group(0) for p, t in skills.items() if (m := re.search(r"^\*\*On a Forgejo or Gitea repository\*\*.*$", t, re.M))}
+    out += identical("Forgejo line", forge, 1) if forge else []
+    out += [f"{rel(p)}: runs gh without the Forgejo line" for p, t in skills.items() if re.search(r"\bgh (?:pr|run|api|label) ", t) and rel(p) not in forge and p.parent.name != "forge"]
+
     # a reference a skill points at must exist in its own plugin
     for p, t in {**skills, **refs, **agents}.items():
         plugin = root / p.relative_to(root).parts[0]

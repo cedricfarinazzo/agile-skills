@@ -116,6 +116,17 @@
       ]
     },
     {
+      "name": "agile-forge",
+      "source": "./agile-forge",
+      "description": "gh commands for repositories on a Forgejo or Gitea server: the agile-skills loop runs there unchanged. Pull requests, workflow runs, logs, labels, reviews and merges, same arguments and JSON fields.",
+      "category": "development",
+      "tags": [
+        "forgejo",
+        "gitea",
+        "pull-requests"
+      ]
+    },
+    {
       "name": "agile-mods",
       "source": "./agile-mods",
       "description": "Claude Mods — the agile console pane (board with burndown, ticket and PR flow, drain passes with cost, guards, links), a status-line entry, guards (tool grants, pinned reviewed head + fresh CI at merge, no push to main), /receipts and retro counts. Needs Claude Code 2.1.287 or later.",

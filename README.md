@@ -19,6 +19,7 @@ Wired into **Confluence** and **Jira**. Install only the phases you run; each pl
 | <img src="deep-refactor/.claude-plugin/icon.svg" width="40" height="40" alt=""><br>[**deep-refactor**](deep-refactor/README.md) | Cleanup, out of cycle | Codebase, test-suite and docs audits shipped as PR trains | `gh`, your tracker |
 | <img src="project-review/.claude-plugin/icon.svg" width="40" height="40" alt=""><br>[**project-review**](project-review/README.md) | Assessment, out of cycle | Read-only, evidence-backed technical review report | nothing |
 | <img src="session-audit/.claude-plugin/icon.svg" width="40" height="40" alt=""><br>[**session-audit**](session-audit/README.md) | Cost audit, out of cycle | Spend per skill and subagent, before/after delta, ranked fixes | `gh` (optional) |
+| <img src="agile-forge/.claude-plugin/icon.svg" width="40" height="40" alt=""><br>[**agile-forge**](agile-forge/README.md) | Forgejo and Gitea | The same loop on a repository hosted there | a token for your server |
 | <img src="agile-mods/.claude-plugin/icon.svg" width="40" height="40" alt=""><br>[**agile-mods**](agile-mods/README.md) | Visibility and enforcement | `/agile-board` console for the loop, guards on its rules, `/receipts` | Claude Code 2.1.287+, `gh` (Jira MCP optional) |
 
 Each plugin README has its skills, triggers and setup.
@@ -48,7 +49,8 @@ The same code is reviewed by **three roles**: the author's self-review ([impleme
 
 - [Claude Code](https://claude.ai/code) v2.1.128 or later (`agile-mods` needs 2.1.287)
 - Atlassian MCP with Confluence and Jira, for every plugin except `deep-refactor`, `project-review`, `session-audit` and `agile-mods`
-- GitHub CLI (`gh`) for `agile-execution`, `agile-merge-review`, `agile-sprint-drain`, `agile-sprint-close` and `deep-refactor`
+- A repository on GitHub, or on Forgejo or Gitea with [agile-forge](agile-forge/README.md)
+- GitHub CLI (`gh`), on GitHub, for `agile-execution`, `agile-merge-review`, `agile-sprint-drain`, `agile-sprint-close` and `deep-refactor`
 
 ## Install
 
@@ -63,6 +65,7 @@ The same code is reviewed by **three roles**: the author's self-review ([impleme
 /plugin install deep-refactor@agile-skills        # out of cycle
 /plugin install project-review@agile-skills       # out of cycle
 /plugin install session-audit@agile-skills        # out of cycle
+/plugin install agile-forge@agile-skills          # only for Forgejo or Gitea
 /plugin install agile-mods@agile-skills           # console and guards
 /reload-plugins
 ```

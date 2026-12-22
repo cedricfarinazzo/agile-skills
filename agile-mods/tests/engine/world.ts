@@ -11,6 +11,8 @@ export const CLOUD = '1a2b3c4d-1111-2222-3333-444455556666'
 export type World = {
   /** Answers by argv joined with spaces; the first key the command starts with wins. */
   gh?: Record<string, { exitCode?: number; stdout: string }>
+  /** The repository is on the server FORGE_URL names. */
+  forge?: boolean
   jiraAllowed?: boolean
   jira?: unknown | ((args: Record<string, unknown>) => string)
   agents?: { id: string; type: string; description?: string }[]
@@ -34,7 +36,9 @@ export function world(on: On, w: World = {}) {
   on('store.set', async (_$, e) => (stored.set(e.key, e.value), { value: undefined }) as never)
   on('store.delete', async (_$, e) => (stored.delete(e.key), { value: undefined }) as never)
   on('process.run', async (_$, e) => {
-    const line = e.argv.join(' ')
+    // the bundled agile-forge is named by its full path
+    const line = e.argv.join(' ').replace(/^\S*\/scripts\/agile-forge /, 'agile-forge ')
+    if (line === 'agile-forge host') return { value: { exitCode: 0, stdout: w.forge ? 'forgejo\n' : 'github\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     ran.push(line)
     const key = Object.keys(w.gh ?? {}).find(k => line.startsWith(k))
     const answer = key ? w.gh![key]! : { exitCode: 1, stdout: '' }

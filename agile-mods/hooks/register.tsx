@@ -91,6 +91,11 @@ const SHA = /^[0-9a-f]{7,40}$/
 const BRANCH = /^(?!-)[A-Za-z0-9._/-]{1,200}$/
 const GH_TIMEOUT = { timeoutMs: 15_000 }
 
+/** Whether the repository is on the Forgejo server FORGE_URL names: read once per session. */
+let onForgejo = false
+/** What answers a gh command here: gh, or on a Forgejo server the bundled `agile-forge`, which takes the same arguments. */
+const program = ($: EngineInterface) => (onForgejo ? [`${$.plugin.root}/scripts/agile-forge`] : ['gh'])
+
 /** A gh answer: stdout when it exited 0, else undefined with the first stderr line kept for the board. */
 async function gh(run: Promise<ProcessRunResult>): Promise<string | undefined> {
   try {
@@ -126,10 +131,10 @@ function hostOf($: EngineInterface): Host {
     now: () => $.clock.now(),
     branch: dir => $.process.run(['git', '-C', dir, 'rev-parse', '--abbrev-ref', 'HEAD'], { timeoutMs: 5_000 })
       .then(r => (r.exitCode === 0 ? r.stdout.trim() : undefined), () => undefined),
-    prs: async () => parsed<PrRow[]>(await gh($.process.run(['gh', 'pr', 'list', '--state', 'all', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,state,createdAt,mergedAt,url,additions,deletions'], GH_TIMEOUT))),
-    runs: async () => parsed<RunRow[]>(await gh($.process.run(['gh', 'run', 'list', '--limit', '100', '--json', 'databaseId,headSha,status,conclusion,workflowName,event,createdAt'], GH_TIMEOUT))),
-    prView: async pr => (PR_NUMBER.test(String(pr)) ? parsed(await gh($.process.run(['gh', 'pr', 'view', String(pr), '--json', 'headRefOid,state'], GH_TIMEOUT))) : undefined),
-    runsOn: async sha => (SHA.test(sha) ? parsed<RunRow[]>(await gh($.process.run(['gh', 'run', 'list', '--commit', sha, '--limit', '50', '--json', 'databaseId,headSha,status,conclusion,workflowName,event,createdAt'], GH_TIMEOUT))) : undefined),
+    prs: async () => parsed<PrRow[]>(await gh($.process.run([...program($), 'pr', 'list', '--state', 'all', '--limit', '100', '--json', 'number,title,headRefName,headRefOid,state,createdAt,mergedAt,url,additions,deletions'], GH_TIMEOUT))),
+    runs: async () => parsed<RunRow[]>(await gh($.process.run([...program($), 'run', 'list', '--limit', '100', '--json', 'databaseId,headSha,status,conclusion,workflowName,event,createdAt'], GH_TIMEOUT))),
+    prView: async pr => (PR_NUMBER.test(String(pr)) ? parsed(await gh($.process.run([...program($), 'pr', 'view', String(pr), '--json', 'headRefOid,state'], GH_TIMEOUT))) : undefined),
+    runsOn: async sha => (SHA.test(sha) ? parsed<RunRow[]>(await gh($.process.run([...program($), 'run', 'list', '--commit', sha, '--limit', '50', '--json', 'databaseId,headSha,status,conclusion,workflowName,event,createdAt'], GH_TIMEOUT))) : undefined),
     pushBranch: dir => $.process.run(['git', '-C', dir, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{push}'], { timeoutMs: 5_000 })
       .then(r => (r.exitCode === 0 ? r.stdout.trim().replace(/^[^/]+\//, '') : undefined), () => undefined),
     onlyMerges: async (dir, head, ref, baseRef) => {
@@ -139,15 +144,15 @@ function hostOf($: EngineInterface): Host {
     },
     prOfBranch: async branch => {
       if (!BRANCH.test(branch)) return undefined
-      const rows = parsed<{ number: number; headRefOid: string; baseRefName: string }[]>(await gh($.process.run(['gh', 'pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,headRefOid,baseRefName'], GH_TIMEOUT)))
+      const rows = parsed<{ number: number; headRefOid: string; baseRefName: string }[]>(await gh($.process.run([...program($), 'pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,headRefOid,baseRefName'], GH_TIMEOUT)))
       return rows && (rows[0] ?? null)
     },
     prFiles: async pr => {
       if (!PR_NUMBER.test(String(pr))) return undefined
-      const out = await gh($.process.run(['gh', 'api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/files`, '--jq', '.[] | select(.status != "removed") | .filename'], GH_TIMEOUT))
+      const out = await gh($.process.run([...program($), 'api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/files`, '--jq', '.[] | select(.status != "removed") | .filename'], GH_TIMEOUT))
       return out?.split('\n').filter(Boolean)
     },
-    compare: async (base, head) => (SHA.test(base) && SHA.test(head) ? parsed<Compare>(await gh($.process.run(['gh', 'api', `repos/{owner}/{repo}/compare/${base}...${head}`, '--jq', '{status: .status, files: [.files[].filename]}'], GH_TIMEOUT))) : undefined),
+    compare: async (base, head) => (SHA.test(base) && SHA.test(head) ? parsed<Compare>(await gh($.process.run([...program($), 'api', `repos/{owner}/{repo}/compare/${base}...${head}`, '--jq', '{status: .status, files: [.files[].filename]}'], GH_TIMEOUT))) : undefined),
     jira: async (cloud, jql, fields, page, size = JIRA_PAGE) => {
       const tool = await jiraSearchTool($)
       if (!tool) throw new Error('no Atlassian MCP server connected')
@@ -445,6 +450,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     scope = `${r.cwd}:`
+    onForgejo = await $.process.run([`${$.plugin.root}/scripts/agile-forge`, 'host'], { timeoutMs: 5_000 }).then(x => x.exitCode === 0 && x.stdout.trim() === 'forgejo', () => false)
     const host = hostOf($)
     const stored = loadBoard(await $.store.get(scope + STORE_KEY).catch(() => undefined))
     // the cost ledger restarts with the session

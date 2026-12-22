@@ -46,6 +46,11 @@ const mcpName = (tool: string) => tool.match(/^mcp__.+?__(.+)$/)?.[1] ?? ''
 
 const unquoted = (command: string) => command.replace(/'[^']*'/g, "''").replace(/"(?:[^"\\]|\\.)*"/g, '""')
 
+/** `agile-forge`, the plugin agile-forge's gh for a Forgejo server, takes gh's arguments: read as `gh`, every guard holds it the same way. `agile-forge host`, its one command of its own, only prints which server it is. */
+const asGhWords = (words: string[]) => words.map((w, i) => (words[i + 1] === 'host' ? w : w.replace(/(^|\/)agile-forge$/, '$1gh')))
+/** A command line with `agile-forge` written as `gh`, for the checks that read the raw text. */
+export const asGh = (command: string) => command.replace(/(?<![\w.-])agile-forge(?![\w./-]|\s+host\b)/g, 'gh')
+
 /**
  * A line split as the shell splits it: segments at `;` `|` `&` `(` `)`, a lone `{` or `}`, backticks and
  * newlines, words at blanks, with quotes and backslashes resolved (`"git"`, `gi''t`, `g\\it` and
@@ -98,7 +103,7 @@ export function shellWords(command: string): string[][] {
     }
   }
   endSegment()
-  return segments
+  return segments.map(asGhWords)
 }
 
 // programs that print or search and run nothing else: a git word in their arguments is text
@@ -778,6 +783,13 @@ export function sideDoorDenial(tool: string, args: Record<string, unknown>): str
       const fields = [...source.matchAll(/(?:\w+\s*:\s*)?(\w+)\s*\(\s*input\s*:/g)].map(m => m[1]!)
       if (!fields.length || fields.some(f => !GRAPHQL_WRITE_OK.test(f))) return graphql
     }
+  }
+  // a Forgejo server's other doors: its API called by hand, or another client
+  if (!onlyReads(command) && (/\/pulls\/[^\s/]+\/(merge|update)\b/.test(command) || shellWords(command).some(ws => ws.some((w, i) => /(^|\/)(fj|tea|berg)$/.test(w) && ws.slice(i + 1).includes('merge'))))) {
+    return 'the loop merges with gh pr merge <n> --squash --match-head-commit <reviewed sha> (agile-forge pr merge on a Forgejo server), where the 3f gates read it.'
+  }
+  if (/\/api\/v1\/repos\//.test(command) && /\s(-X\s*(?!GET\b)[A-Z]+|--request[=\s]+(?!GET\b)[A-Z]+|-d|--data\S*|--json|-T|--upload-file)\b/.test(command)) {
+    return 'the loop writes to the forge with git push and agile-forge, where the guards read it, not through its API.'
   }
   if (/\bGIT_CONFIG_(COUNT|KEY_|VALUE_|PARAMETERS|GLOBAL|SYSTEM)/.test(command)) return 'the loop does not override git config through the environment.'
   if (shellWords(command).some(w => w[0] === 'gh' && w[1] === 'repo' && w[2] === 'sync')) return 'the loop writes to a branch with git push, where the guards read it, not through gh repo sync.'

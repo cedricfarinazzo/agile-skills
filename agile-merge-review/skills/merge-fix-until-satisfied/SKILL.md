@@ -7,6 +7,8 @@ description: "Fix every PR review issue, commit, push, re-check until satisfied.
 
 **On Codex:** run inline under the calling orchestrator, never dispatching an agent; same gates and receipt.
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 ## Purpose
 
 Fix every issue from a PR review, commit, re-examine, repeat until satisfied. The `"Satisfied. No remaining issues."` verdict is the contract callers (`agile-11-merge-train` 3c) gate on.

@@ -72,6 +72,12 @@ I['session-audit']=svg('#1F8A70',
  f'<path d="M40 214h60" {st(A,18)}/>'
  f'<circle cx="198" cy="76" r="34" fill="{A}"/><path d="M198 58v36M208 66c-4-5-20-5-20 4s20 5 20 14-16 9-22 3" {st("#1F8A70",8)}/>')
 
+# agile-forge: an anvil with a spark
+I['agile-forge']=svg('#C2410C',
+ f'<path d="M58 104h118c0 30-20 46-46 46v22h30v26H80v-26h30v-22c-28 0-52-16-52-46z" fill="{W}"/>'
+ f'<path d="M186 104h26c0 18-12 30-30 34 4-10 4-22 4-34z" fill="{W}"/>'
+ f'<path d="M118 48v28M86 58l12 18M150 58l-12 18" {st(A,12)}/>')
+
 # agile-mods: a console with a guard shield
 I['agile-mods']=(
  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#C2308F"/>'

@@ -16,7 +16,7 @@ class InvariantTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        for pattern in ("*/skills/*/SKILL.md", "*/skills/*/references/*.md", "*/skills/*/scripts/*", "*/agents/*.md", "agile-planning/README.md"):
+        for pattern in ("*/skills/*/SKILL.md", "*/skills/*/references/*.md", "*/skills/*/scripts/*", "*/agents/*.md", "agile-planning/README.md", "agile-forge/bin/agile-forge", "agile-mods/scripts/agile-forge"):
             for p in ROOT.glob(pattern):
                 if p.is_file():
                     to = self.root / p.relative_to(ROOT)
@@ -35,6 +35,12 @@ class InvariantTests(unittest.TestCase):
 
     def test_a_missing_agent_field(self):
         self.breach("agile-merge-review/agents/pr-reviewer.md", "effort:", "x-effort:", "missing effort")
+
+    def test_a_forge_copy_that_differs(self):
+        self.breach("agile-mods/scripts/agile-forge", "PAGE = 50", "PAGE = 5", "forge: copies differ")
+
+    def test_a_skill_that_runs_gh_without_the_forgejo_line(self):
+        self.breach("agile-merge-review/skills/merge-update-pr/SKILL.md", "**On a Forgejo or Gitea repository**", "On Forgejo", "without the Forgejo line")
 
     def test_an_undispatched_agent(self):
         shutil.copy(self.root / "agile-merge-review/agents/pr-reviewer.md", self.root / "agile-merge-review/agents/orphan.md")

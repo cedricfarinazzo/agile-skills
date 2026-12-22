@@ -1,0 +1,35 @@
+{
+  "name": "agile-forge",
+  "version": "0.1.0",
+  "description": "gh commands for repositories on a Forgejo or Gitea server: the agile-skills loop runs there unchanged. Pull requests, workflow runs, logs, labels, reviews and merges, same arguments and JSON fields.",
+  "author": {
+    "name": "cedricfarinazzo",
+    "email": "cedricfarinazzo@gmail.com",
+    "url": "https://github.com/cedricfarinazzo"
+  },
+  "homepage": "https://github.com/cedricfarinazzo/agile-skills",
+  "repository": "https://github.com/cedricfarinazzo/agile-skills",
+  "license": "MIT",
+  "keywords": [
+    "forgejo",
+    "gitea",
+    "pull-requests",
+    "ci",
+    "gh"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Agile Forge",
+    "shortDescription": "Run the agile loop on a Forgejo server.",
+    "longDescription": "A gh-compatible command for repositories on a Forgejo or Gitea server, so the build, review and merge skills work there as they do on GitHub.",
+    "developerName": "cedricfarinazzo",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Check the CI of my pull request on our Forgejo server."
+    ]
+  }
+}
