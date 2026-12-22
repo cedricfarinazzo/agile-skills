@@ -5,6 +5,8 @@ description: "End-of-sprint housekeeping before closeout: audit cross-repo leaka
 
 # agile_12_tech_debt_sweep
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 Audit the consumer repo for low-value drift accumulated during the sprint: report findings by category, get explicit approval, apply behaviour-preserving fixes, file cross-repo follow-ups.
 
 **Runs before `agile-13-sprint-closeout`** — closeout's smoke replays the user flow described in `CLAUDE.md/AGENTS.md`, so it needs a clean repo and an accurate `CLAUDE.md/AGENTS.md`. Sweeping *after* closeout would invalidate the closeout's signal.

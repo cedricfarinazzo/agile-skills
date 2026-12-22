@@ -1,0 +1,748 @@
+#!/usr/bin/env python3
+"""gh's commands on a Forgejo or Gitea server.
+
+`agile-forge <args>` takes the arguments `gh` takes and prints what `gh` prints, for the commands the
+agile-skills workflow runs. On a repository of the server FORGE_URL names it calls that server's
+API; anywhere else it runs `gh` with the same arguments, so one command line works on both.
+
+    FORGE_URL     the server, for example https://forge.example.com
+    FORGE_TOKEN   an access token for it, sent to that server only
+    agile-forge host    prints forgejo or github
+
+An option or a field it does not know is an error, never ignored. Needs git, and jq for --jq.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+PAGE = 50
+
+
+class Fail(Exception):
+    """A message for stderr and an exit code."""
+
+    def __init__(self, text, code=1):
+        super().__init__(text)
+        self.code = code
+
+
+def git(*args):
+    r = subprocess.run(["git", *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def remote_parts(url):
+    """(host, owner/repo) of a remote address: https, ssh:// or git@host:owner/repo."""
+    m = re.match(r"^(?:[a-z+]+://)?(?:[^@/]+@)?([^:/]+)(?::\d+(?=/))?[:/](.+?)(?:\.git)?/?$", url)
+    return (m.group(1).lower(), "/".join(m.group(2).split("/")[-2:])) if m else ("", "")
+
+
+def server():
+    """The Forgejo server's address when the current repository is on it, else None."""
+    url = os.environ.get("FORGE_URL", "").rstrip("/")
+    host = urllib.parse.urlsplit(url).hostname if url else None
+    return url if host and host == remote_parts(git("remote", "get-url", "origin"))[0] else None
+
+
+# ── the API ──
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the token to another address."""
+
+    def redirect_request(self, *_):
+        return None
+
+
+class Api:
+    def __init__(self, base, repo):
+        self.base, self.repo = base, repo
+        parts = urllib.parse.urlsplit(base)
+        if parts.scheme != "https" and parts.hostname not in ("localhost", "127.0.0.1"):
+            raise Fail("agile-forge: FORGE_URL must start with https://")
+        self.token = os.environ.get("FORGE_TOKEN", "")
+        if not self.token:
+            raise Fail("agile-forge: FORGE_TOKEN is not set", 4)
+        self.open = urllib.request.build_opener(NoRedirect).open
+
+    def call(self, path, method="GET", body=None, raw=False, ok=()):
+        path = path if path.startswith("/") else f"/repos/{self.repo}/{path}"
+        # a fragment is dropped and a dot segment may be resolved on the way: the server would see another path
+        if re.search(r"[#\\\s\x00-\x1f\x7f]", path) or re.search(r"/\.{1,2}(/|$)", path.split("?")[0]):
+            raise Fail(f"agile-forge: not a valid API path: {path!r}", 2)
+        data = None if body is None else json.dumps(body).encode()
+        req = urllib.request.Request(f"{self.base}/api/v1{path}", data=data, method=method)
+        req.add_header("Authorization", f"token {self.token}")
+        req.add_header("Accept", "*/*" if raw else "application/json")
+        if data is not None:
+            req.add_header("Content-Type", "application/json")
+        try:
+            with self.open(req, timeout=60) as r:
+                self.total = r.headers.get("X-Total-Count")
+                text = r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code in ok:
+                return e.code
+            detail = e.read().decode("utf-8", "replace")
+            try:
+                detail = json.loads(detail).get("message") or detail
+            except (ValueError, AttributeError):
+                pass
+            raise Fail(f"agile-forge: {method} {path.split('?')[0]}: HTTP {e.code} {detail.strip()[:300]}") from None
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise Fail(f"agile-forge: {method} {path.split('?')[0]}: {getattr(e, 'reason', e)}") from None
+        if raw:
+            return text
+        return json.loads(text) if text.strip() else None
+
+    def pages(self, path, limit=None, key=None, ok=()):
+        out, page = [], 1
+        while limit is None or len(out) < limit:
+            sep = "&" if "?" in path else "?"
+            got = self.call(f"{path}{sep}limit={PAGE}&page={page}", ok=ok)
+            if isinstance(got, int):
+                break
+            rows = (got or {}).get(key) if key else got
+            out += rows or []
+            # the server may cap a page below the size asked for: trust its count first
+            if not rows or (len(out) >= int(self.total) if self.total else len(rows) < PAGE):
+                break
+            page += 1
+        return out[:limit]
+
+
+# ── arguments ──
+
+
+def parse(args, valued, flags):
+    """(positional, options): `valued` maps each spelling of an option to its name, `flags` likewise."""
+    pos, opt, i = [], {}, 0
+    while i < len(args):
+        a = args[i]
+        name, eq, value = a.partition("=")
+        if a.startswith("--") and eq and name in valued:
+            pass
+        elif a in valued:
+            name = a
+            i += 1
+            if i >= len(args):
+                raise Fail(f"agile-forge: {a} needs a value", 2)
+            value = args[i]
+        elif a in flags:
+            opt[flags[a]] = True
+            i += 1
+            continue
+        elif re.match(r"^-[A-Za-z]\S", a) and a[:2] in valued:
+            name, value = a[:2], a[2:]
+        elif a.startswith("-") and a != "-":
+            raise Fail(f"agile-forge: {a} is not supported on a Forgejo server", 2)
+        else:
+            pos.append(a)
+            i += 1
+            continue
+        key = valued[name]
+        if key in ("add_label", "remove_label", "label", "field", "header"):
+            opt.setdefault(key, []).extend([value] if key in ("field", "header") else value.split(","))
+        else:
+            opt[key] = value
+        i += 1
+    return pos, opt
+
+
+OUT = {"--json": "json", "--jq": "jq", "-q": "jq"}
+
+
+def text_of(opt, key="body"):
+    if key + "_file" in opt:
+        f = opt[key + "_file"]
+        return sys.stdin.read() if f == "-" else open(f, encoding="utf-8").read()
+    return opt.get(key)
+
+
+def show(value, opt, code=0):
+    """Print as gh does: through jq with --jq, else compact JSON."""
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    if "jq" not in opt:
+        print(text)
+        return code
+    try:
+        r = subprocess.run(["jq", "-rc", opt["jq"]], input=text, text=True, capture_output=True)
+    except FileNotFoundError:
+        raise Fail("agile-forge: --jq needs the jq program") from None
+    sys.stdout.write(r.stdout)
+    if r.returncode:
+        raise Fail(f"agile-forge: {r.stderr.strip()}")
+    return code
+
+
+def fields(opt, known):
+    want = [f for f in opt["json"].split(",") if f]
+    bad = [f for f in want if f not in known]
+    if bad or not want:
+        raise Fail(f"agile-forge: unknown JSON field {', '.join(bad) or '(none given)'}; known: {', '.join(sorted(known))}", 2)
+    return want
+
+
+# ── pull requests ──
+
+CHECK = {"success": ("COMPLETED", "SUCCESS"), "failure": ("COMPLETED", "FAILURE"), "error": ("COMPLETED", "FAILURE"),
+         "warning": ("COMPLETED", "NEUTRAL"), "skipped": ("COMPLETED", "SKIPPED"), "cancelled": ("COMPLETED", "CANCELLED")}
+REVIEW = {"APPROVED": "APPROVED", "REQUEST_CHANGES": "CHANGES_REQUESTED", "COMMENT": "COMMENTED", "PENDING": "PENDING"}
+
+
+def rollup(api, sha):
+    """The latest status of each check on a commit, as gh's check runs."""
+    out, seen = [], set()
+    for s in api.pages(f"commits/{sha}/statuses?sort=recentupdate"):
+        if s["context"] in seen:
+            continue
+        seen.add(s["context"])
+        status, conclusion = CHECK.get(s.get("status") or s.get("state"), ("IN_PROGRESS", ""))
+        out.append({"__typename": "CheckRun", "name": s["context"], "status": status, "conclusion": conclusion,
+                    "detailsUrl": s.get("target_url") or "", "startedAt": s.get("created_at"), "completedAt": s.get("updated_at") if conclusion else None})
+    return out
+
+
+def reviews(api, n):
+    return [r for r in api.pages(f"pulls/{n}/reviews") if r.get("state") in REVIEW]
+
+
+def decision(api, pr):
+    """APPROVED only by a review of the current head that still stands."""
+    last = {}
+    for r in reviews(api, pr["number"]):
+        if r["state"] in ("APPROVED", "REQUEST_CHANGES") and not r.get("dismissed"):
+            last[r["user"]["login"]] = r
+    if any(r["state"] == "REQUEST_CHANGES" for r in last.values()):
+        return "CHANGES_REQUESTED"
+    ok = any(r["state"] == "APPROVED" and not r.get("stale") and r.get("commit_id") == pr["head"]["sha"] for r in last.values())
+    return "APPROVED" if ok else "REVIEW_REQUIRED"
+
+
+def merge_state(api, pr):
+    if pr.get("merged") or pr["state"] != "open":
+        return "UNKNOWN"
+    if not pr.get("mergeable"):
+        return "DIRTY"
+    behind = api.call(f"compare/{pr['head']['sha']}...{urllib.parse.quote(pr['base']['ref'], safe='')}")
+    if (behind or {}).get("total_commits"):
+        return "BEHIND"
+    checks = rollup(api, pr["head"]["sha"])
+    return "CLEAN" if all(c["conclusion"] in ("SUCCESS", "SKIPPED", "NEUTRAL") for c in checks) else "UNSTABLE"
+
+
+def who(u):
+    return {"login": (u or {}).get("login", "")}
+
+
+PR = {
+    "number": lambda a, p: p["number"],
+    "title": lambda a, p: p["title"],
+    "body": lambda a, p: p.get("body") or "",
+    "url": lambda a, p: p["html_url"],
+    "state": lambda a, p: "MERGED" if p.get("merged") else p["state"].upper(),
+    "isDraft": lambda a, p: bool(p.get("draft")),
+    "author": lambda a, p: who(p.get("user")),
+    "headRefName": lambda a, p: p["head"]["ref"],
+    "headRefOid": lambda a, p: p["head"]["sha"],
+    "baseRefName": lambda a, p: p["base"]["ref"],
+    "createdAt": lambda a, p: p["created_at"],
+    "updatedAt": lambda a, p: p["updated_at"],
+    "closedAt": lambda a, p: p.get("closed_at"),
+    "mergedAt": lambda a, p: p.get("merged_at"),
+    "mergeCommit": lambda a, p: {"oid": p["merge_commit_sha"]} if p.get("merged") else None,
+    "mergeable": lambda a, p: "UNKNOWN" if p["state"] != "open" else "MERGEABLE" if p.get("mergeable") else "CONFLICTING",
+    "mergeStateStatus": merge_state,
+    "additions": lambda a, p: p.get("additions") or 0,
+    "deletions": lambda a, p: p.get("deletions") or 0,
+    "changedFiles": lambda a, p: p.get("changed_files") or 0,
+    "labels": lambda a, p: [{"name": x["name"], "color": x.get("color", ""), "description": x.get("description", "")} for x in p.get("labels") or []],
+    "files": lambda a, p: [{"path": f["filename"], "additions": f["additions"], "deletions": f["deletions"]} for f in a.pages(f"pulls/{p['number']}/files")],
+    "commits": lambda a, p: [{"oid": c["sha"], "messageHeadline": c["commit"]["message"].split("\n")[0], "committedDate": c["commit"]["committer"]["date"]} for c in a.pages(f"pulls/{p['number']}/commits")],
+    "comments": lambda a, p: [{"id": c["id"], "author": who(c.get("user")), "body": c["body"], "createdAt": c["created_at"], "url": c["html_url"]} for c in a.pages(f"issues/{p['number']}/comments")],
+    "reviews": lambda a, p: [{"id": r["id"], "author": who(r.get("user")), "state": REVIEW[r["state"]], "body": r.get("body") or "", "submittedAt": r.get("submitted_at"), "commit": {"oid": r.get("commit_id")}} for r in reviews(a, p["number"])],
+    "reviewDecision": decision,
+    "statusCheckRollup": lambda a, p: rollup(a, p["head"]["sha"]),
+}
+
+
+def open_pr_of(api, branch, state="open"):
+    return [p for p in api.pages(f"pulls?state={state}&sort=recentupdate") if p["head"]["ref"] == branch]
+
+
+def find_pr(api, pos):
+    """The PR a command names by number, address or branch; the current branch's when it names none."""
+    name = pos[0] if pos else git("branch", "--show-current")
+    m = re.match(r"^#?(\d+)$|^https?://.+/pulls?/(\d+)", name)
+    if m:
+        return api.call(f"pulls/{m.group(1) or m.group(2)}")
+    found = open_pr_of(api, name) or open_pr_of(api, name, "all")
+    if not found:
+        raise Fail(f'no pull requests found for branch "{name}"')
+    return found[0]
+
+
+def pr_list(api, args):
+    pos, o = parse(args, {**OUT, "--state": "state", "-s": "state", "--head": "head", "-H": "head", "--base": "base", "-B": "base", "--limit": "limit", "-L": "limit", "--label": "label", "-l": "label"}, {})
+    state = o.get("state", "open")
+    if state not in ("open", "closed", "merged", "all"):
+        raise Fail(f"agile-forge: unknown state {state}", 2)
+    limit = int(o.get("limit", 30))
+    keep = lambda p: (("head" not in o or p["head"]["ref"] == o["head"]) and ("base" not in o or p["base"]["ref"] == o["base"])
+                      and (state != "merged" or p.get("merged")) and all(x in [y["name"] for y in p.get("labels") or []] for x in o.get("label", [])))
+    narrowed = state == "merged" or any(k in o for k in ("head", "base", "label"))
+    rows = api.pages(f"pulls?state={'closed' if state == 'merged' else state}&sort=recentupdate", None if narrowed else limit)
+    rows = sorted((p for p in rows if keep(p)), key=lambda p: -p["number"])[:limit]
+    if "json" in o:
+        want = fields(o, PR)
+        return show([{f: PR[f](api, p) for f in want} for p in rows], o)
+    for p in rows:
+        print(f"{p['number']}\t{p['title']}\t{p['head']['ref']}\t{PR['state'](api, p)}")
+    return 0
+
+
+def pr_view(api, args):
+    pos, o = parse(args, OUT, {"--comments": "comments", "-c": "comments"})
+    p = find_pr(api, pos)
+    if "json" in o:
+        want = fields(o, PR)
+        return show({f: PR[f](api, p) for f in want}, o)
+    print(f"title:\t{p['title']}\nstate:\t{PR['state'](api, p)}\nauthor:\t{who(p.get('user'))['login']}\nnumber:\t{p['number']}\nurl:\t{p['html_url']}\n--\n{p.get('body') or ''}")
+    if o.get("comments"):
+        for c in PR["comments"](api, p):
+            print(f"\n{c['author']['login']} at {c['createdAt']}:\n{c['body']}")
+    return 0
+
+
+def pr_diff(api, args):
+    pos, o = parse(args, {"--color": "color"}, {"--name-only": "names", "--patch": "patch"})
+    n = find_pr(api, pos)["number"]
+    if o.get("names"):
+        for f in api.pages(f"pulls/{n}/files"):
+            print(f["filename"])
+    else:
+        sys.stdout.write(api.call(f"pulls/{n}.{'patch' if o.get('patch') else 'diff'}", raw=True))
+    return 0
+
+
+def label_ids(api, names):
+    known = {x["name"]: x["id"] for x in api.pages("labels") + api.pages(f"/orgs/{api.repo.split('/')[0]}/labels", ok=(404,)) if x} if names else {}
+    missing = [n for n in names if n not in known]
+    if missing:
+        raise Fail(f"agile-forge: label not found: {', '.join(missing)} (agile-forge label create)")
+    return [known[n] for n in names]
+
+
+def pr_create(api, args):
+    pos, o = parse(args, {"--title": "title", "-t": "title", "--body": "body", "-b": "body", "--body-file": "body_file", "-F": "body_file", "--base": "base", "-B": "base", "--head": "head", "-H": "head", "--label": "label", "-l": "label"}, {"--draft": "draft", "-d": "draft"})
+    if not o.get("title") or ("body" not in o and "body_file" not in o):
+        raise Fail("agile-forge: pr create needs --title and --body or --body-file", 2)
+    title = ("WIP: " if o.get("draft") else "") + o["title"]
+    head = o.get("head") or git("branch", "--show-current")
+    base = o.get("base") or api.call(f"/repos/{api.repo}")["default_branch"]
+    ids = label_ids(api, o.get("label", []))
+    p = api.call("pulls", "POST", {"title": title, "body": text_of(o), "head": head, "base": base, **({"labels": ids} if ids else {})})
+    print(p["html_url"])
+    return 0
+
+
+def pr_edit(api, args):
+    pos, o = parse(args, {"--title": "title", "-t": "title", "--body": "body", "-b": "body", "--body-file": "body_file", "-F": "body_file", "--base": "base", "-B": "base", "--add-label": "add_label", "--remove-label": "remove_label"}, {})
+    p = find_pr(api, pos)
+    n = p["number"]
+    patch = {k: v for k, v in (("title", o.get("title")), ("body", text_of(o)), ("base", o.get("base"))) if v is not None}
+    add, drop = label_ids(api, o.get("add_label", [])), label_ids(api, o.get("remove_label", []))
+    if patch:
+        api.call(f"pulls/{n}", "PATCH", patch)
+    if add:
+        api.call(f"issues/{n}/labels", "POST", {"labels": add})
+    for i in drop:
+        api.call(f"issues/{n}/labels/{i}", "DELETE", ok=(404,))
+    print(p["html_url"])
+    return 0
+
+
+def pr_comment(api, args):
+    pos, o = parse(args, {"--body": "body", "-b": "body", "--body-file": "body_file", "-F": "body_file"}, {})
+    body = text_of(o)
+    if not body:
+        raise Fail("agile-forge: pr comment needs --body or --body-file", 2)
+    print(api.call(f"issues/{find_pr(api, pos)['number']}/comments", "POST", {"body": body})["html_url"])
+    return 0
+
+
+def pr_review(api, args):
+    pos, o = parse(args, {"--body": "body", "-b": "body", "--body-file": "body_file", "-F": "body_file"}, {"--approve": "APPROVED", "-a": "APPROVED", "--request-changes": "REQUEST_CHANGES", "-r": "REQUEST_CHANGES", "--comment": "COMMENT", "-c": "COMMENT"})
+    event = [e for e in ("APPROVED", "REQUEST_CHANGES", "COMMENT") if o.get(e)]
+    if len(event) != 1:
+        raise Fail("agile-forge: pr review needs one of --approve, --request-changes, --comment", 2)
+    p = find_pr(api, pos)
+    api.call(f"pulls/{p['number']}/reviews", "POST", {"event": event[0], "body": text_of(o) or "", "commit_id": p["head"]["sha"]})
+    return 0
+
+
+def pr_checks(api, args):
+    pos, o = parse(args, OUT, {})
+    checks = rollup(api, find_pr(api, pos)["head"]["sha"])
+    bad = [c for c in checks if c["conclusion"] in ("FAILURE", "CANCELLED")]
+    wait = [c for c in checks if not c["conclusion"]]
+    code = 1 if bad or not checks else 8 if wait else 0
+    if "json" in o:
+        known = {"name": lambda c: c["name"], "state": lambda c: c["conclusion"] or c["status"], "link": lambda c: c["detailsUrl"]}
+        want = fields(o, known)
+        return show([{f: known[f](c) for f in want} for c in checks], o, code)
+    if not checks:
+        raise Fail("no checks reported on this pull request")
+    for c in checks:
+        print(f"{c['name']}\t{(c['conclusion'] or 'pending').lower()}\t{c['detailsUrl']}")
+    return code
+
+
+def pr_checkout(api, args):
+    pos, _ = parse(args, {}, {})
+    p = find_pr(api, pos)
+    ref = p["head"]["ref"]
+    if (p["head"].get("repo") or {}).get("full_name", api.repo) != api.repo:
+        raise Fail("agile-forge: this pull request comes from a fork: fetch it by hand")
+    for cmd in (["fetch", "origin", ref], ["checkout", ref]):
+        if subprocess.run(["git", *cmd]).returncode:
+            raise Fail(f"agile-forge: git {' '.join(cmd)} failed")
+    return 0
+
+
+def pr_ready(api, args):
+    pos, o = parse(args, {}, {"--undo": "undo"})
+    p = find_pr(api, pos)
+    bare = re.sub(r"^\s*(\[WIP\]|WIP:)\s*", "", p["title"], flags=re.I)
+    api.call(f"pulls/{p['number']}", "PATCH", {"title": f"WIP: {bare}" if o.get("undo") else bare})
+    return 0
+
+
+def pr_close(api, args):
+    pos, _ = parse(args, {}, {})
+    api.call(f"pulls/{find_pr(api, pos)['number']}", "PATCH", {"state": "closed"})
+    return 0
+
+
+def pr_merge(api, args):
+    pos, o = parse(args, {"--match-head-commit": "head", "--subject": "subject", "-t": "subject", "--body": "body", "-b": "body", "--body-file": "body_file", "-F": "body_file"},
+                   {"--squash": "squash", "-s": "squash", "--merge": "merge", "-m": "merge", "--rebase": "rebase", "-r": "rebase", "--delete-branch": "delete", "-d": "delete"})
+    how = [k for k in ("squash", "merge", "rebase") if o.get(k)]
+    if len(how) != 1:
+        raise Fail("agile-forge: pr merge needs one of --squash, --merge, --rebase", 2)
+    p = find_pr(api, pos)
+    n, sha = p["number"], p["head"]["sha"]
+    if p.get("merged"):
+        print(f"Pull request #{n} was already merged")
+        return 0
+    if o.get("head") and not (len(o["head"]) >= 7 and sha.startswith(o["head"])):
+        raise Fail(f"agile-forge: head commit is {sha}, not {o['head']}: not merged")
+    body = {"Do": how[0], "head_commit_id": sha, "delete_branch_after_merge": bool(o.get("delete"))}
+    if how[0] != "rebase":
+        body["MergeTitleField"] = o.get("subject") or f"{p['title']} (#{n})"
+        if text_of(o) is not None:
+            body["MergeMessageField"] = text_of(o)
+    # 405: the server is still working out whether the head can be merged
+    for left in range(5, -1, -1):
+        if api.call(f"pulls/{n}/merge", "POST", body, ok=(405,) if left else ()) != 405:
+            break
+        time.sleep(float(os.environ.get("FORGE_RETRY_SECONDS", "5")))
+    if not api.call(f"pulls/{n}").get("merged"):
+        raise Fail(f"agile-forge: the server accepted the merge of #{n} but does not show it merged")
+    print(f"Merged pull request #{n}")
+    return 0
+
+
+# ── workflow runs ──
+
+RUN_DONE = {"success", "failure", "cancelled", "skipped"}
+
+
+def run_status(s):
+    return ("completed", s) if s in RUN_DONE else ("in_progress", "") if s == "running" else ("queued", "")
+
+
+def job_of(j):
+    status, conclusion = run_status(j["status"])
+    return {"databaseId": j["id"], "name": j["name"], "status": status, "conclusion": conclusion, "url": j.get("html_url", ""),
+            "steps": [{"number": s["number"], "name": s["name"], "status": run_status(s["status"])[0], "conclusion": run_status(s["status"])[1]} for s in j.get("steps") or []]}
+
+
+def jobs_of(api, run):
+    """The jobs of a run, the latest attempt of each."""
+    last = {}
+    for j in api.pages(f"actions/runs/{run['id']}/jobs"):
+        if j["name"] not in last or j.get("attempt", 1) >= last[j["name"]].get("attempt", 1):
+            last[j["name"]] = j
+    return list(last.values())
+
+
+RUN = {
+    "databaseId": lambda a, r: r["id"],
+    "number": lambda a, r: r["index_in_repo"],
+    "headSha": lambda a, r: r["commit_sha"],
+    "headBranch": lambda a, r: r.get("prettyref", ""),
+    "status": lambda a, r: run_status(r["status"])[0],
+    "conclusion": lambda a, r: run_status(r["status"])[1],
+    "workflowName": lambda a, r: r["workflow_id"],
+    "displayTitle": lambda a, r: r["title"],
+    "event": lambda a, r: r.get("event") or r.get("trigger_event") or "",
+    "createdAt": lambda a, r: r["created"],
+    "startedAt": lambda a, r: r.get("started"),
+    "updatedAt": lambda a, r: r["updated"],
+    "url": lambda a, r: r["html_url"],
+    "jobs": lambda a, r: [job_of(j) for j in jobs_of(a, r)],
+}
+
+
+def run_list(api, args):
+    pos, o = parse(args, {**OUT, "--commit": "commit", "-c": "commit", "--branch": "branch", "-b": "branch", "--limit": "limit", "-L": "limit", "--status": "status", "-s": "status", "--event": "event", "-e": "event", "--workflow": "workflow", "-w": "workflow"}, {})
+    limit = int(o.get("limit", 20))
+    refs = None
+    if "branch" in o:
+        # a run started by a pull request carries its number, not its branch
+        refs = {o["branch"], *(f"#{p['number']}" for p in open_pr_of(api, o["branch"], "all"))}
+    keep = lambda r: ((refs is None or r.get("prettyref") in refs) and ("status" not in o or o["status"] in run_status(r["status"]))
+                      and ("event" not in o or RUN["event"](api, r) == o["event"]) and ("workflow" not in o or r["workflow_id"] == o["workflow"]))
+    path = "actions/runs"
+    if "commit" in o:
+        sha = o["commit"] if len(o["commit"]) == 40 else git("rev-parse", "--verify", "--quiet", o["commit"] + "^{commit}") or o["commit"]
+        path += f"?head_sha={sha}"
+    narrowed = refs is not None or any(k in o for k in ("status", "event", "workflow"))
+    rows = [r for r in api.pages(path, 300 if narrowed else limit, "workflow_runs") if keep(r)][:limit]
+    if "json" in o:
+        want = fields(o, RUN)
+        return show([{f: RUN[f](api, r) for f in want} for r in rows], o)
+    for r in rows:
+        s, c = run_status(r["status"])
+        print(f"{c or s}\t{r['title']}\t{r['workflow_id']}\t{r.get('prettyref', '')}\t{r['id']}")
+    return 0
+
+
+def run_view(api, args):
+    pos, o = parse(args, {**OUT, "--job": "job", "-j": "job"}, {"--log": "log", "--log-failed": "failed", "--exit-status": "exit"})
+    if "job" in o and (o.get("log") or o.get("failed")):
+        sys.stdout.write(api.call(f"actions/jobs/{int(o['job'])}/logs", raw=True))
+        return 0
+    if not pos:
+        raise Fail("agile-forge: run view needs a run id", 2)
+    r = api.call(f"actions/runs/{int(pos[0])}")
+    code = 1 if o.get("exit") and run_status(r["status"])[1] not in ("success", "skipped") else 0
+    if "json" in o:
+        want = fields(o, RUN)
+        return show({f: RUN[f](api, r) for f in want}, o, code)
+    jobs = jobs_of(api, r)
+    if o.get("log") or o.get("failed"):
+        for j in jobs:
+            if o.get("log") or j["status"] == "failure":
+                for line in api.call(f"actions/jobs/{j['id']}/logs", raw=True).splitlines():
+                    print(f"{j['name']}\t{line}")
+        return code
+    print(f"{r['title']} ({r['status']})  {r['html_url']}")
+    for j in jobs:
+        print(f"{j['status']}\t{j['name']}\t{j['id']}")
+    return code
+
+
+def run_watch(api, args):
+    pos, o = parse(args, {"--interval": "interval", "-i": "interval"}, {"--exit-status": "exit", "--compact": "compact"})
+    if not pos:
+        raise Fail("agile-forge: run watch needs a run id", 2)
+    failed = 0
+    while True:
+        try:
+            r = api.call(f"actions/runs/{int(pos[0])}")
+            failed = 0
+        except Fail:
+            # one lost answer does not end a long wait
+            failed += 1
+            if failed >= 5:
+                raise
+            r = {"status": ""}
+        status, conclusion = run_status(r["status"])
+        if status == "completed":
+            print(f"run {pos[0]} completed: {conclusion}")
+            return 1 if o.get("exit") and conclusion not in ("success", "skipped") else 0
+        time.sleep(float(o.get("interval", 3)))
+
+
+def run_rerun(api, args):
+    pos, o = parse(args, {"--job": "job", "-j": "job"}, {"--failed": "failed"})
+    if "job" in o:
+        api.call(f"actions/jobs/{int(o['job'])}/rerun", "POST")
+    elif o.get("failed"):
+        bad = [j for j in jobs_of(api, {"id": int(pos[0])}) if j["status"] in ("failure", "cancelled")]
+        if not bad:
+            raise Fail("agile-forge: this run has no failed job")
+        for j in bad:
+            api.call(f"actions/jobs/{j['id']}/rerun", "POST")
+    else:
+        api.call(f"actions/runs/{int(pos[0])}/rerun", "POST")
+    return 0
+
+
+def run_cancel(api, args):
+    pos, _ = parse(args, {}, {})
+    api.call(f"actions/runs/{int(pos[0])}/cancel", "POST")
+    return 0
+
+
+# ── labels, repository, api ──
+
+
+def label_list(api, args):
+    pos, o = parse(args, {**OUT, "--limit": "limit", "-L": "limit"}, {})
+    rows = [{"name": x["name"], "color": x.get("color", ""), "description": x.get("description", "")} for x in api.pages("labels")]
+    if "json" in o:
+        want = fields(o, {"name", "color", "description"})
+        return show([{f: x[f] for f in want} for x in rows], o)
+    for x in rows:
+        print(f"{x['name']}\t{x['description']}\t#{x['color']}")
+    return 0
+
+
+def label_create(api, args):
+    pos, o = parse(args, {"--color": "color", "-c": "color", "--description": "description", "-d": "description"}, {"--force": "force", "-f": "force"})
+    old = next((x for x in api.pages("labels") if x["name"] == pos[0]), None)
+    body = {"name": pos[0], "color": "#" + o.get("color", "ededed").lstrip("#"), "description": o.get("description", "")}
+    if old and not o.get("force"):
+        raise Fail(f'label with name "{pos[0]}" already exists; use `--force` to update its color and description')
+    api.call(f"labels/{old['id']}" if old else "labels", "PATCH" if old else "POST", body)
+    return 0
+
+
+def label_delete(api, args):
+    pos, _ = parse(args, {}, {"--yes": "yes"})
+    old = next((x for x in api.pages("labels") if x["name"] == pos[0]), None)
+    if not old:
+        raise Fail(f"agile-forge: label not found: {pos[0]}")
+    api.call(f"labels/{old['id']}", "DELETE")
+    return 0
+
+
+def repo_view(api, args):
+    pos, o = parse(args, OUT, {})
+    r = api.call(f"/repos/{pos[0] if pos else api.repo}")
+    known = {"nameWithOwner": r["full_name"], "name": r["name"], "owner": who(r["owner"]), "url": r["html_url"], "defaultBranchRef": {"name": r["default_branch"]}, "isPrivate": r["private"]}
+    if "json" in o:
+        return show({f: known[f] for f in fields(o, known)}, o)
+    print(f"name:\t{r['full_name']}\ndefault branch:\t{r['default_branch']}")
+    return 0
+
+
+# the writes the workflow makes through the API; a branch changes with git push, a merge with pr merge
+API_WRITES = {
+    r"issues/\d+/comments": {"POST"},
+    r"issues/comments/\d+": {"PATCH", "DELETE"},
+    r"issues/\d+/labels(/\d+)?": {"POST", "PUT", "DELETE"},
+    r"pulls/\d+/reviews(/\d+/comments)?": {"POST"},
+}
+
+
+def api_call(api, args):
+    pos, o = parse(args, {"--jq": "jq", "-q": "jq", "--method": "method", "-X": "method", "--field": "field", "-F": "field", "--raw-field": "field", "-f": "field", "--header": "header", "-H": "header", "--input": "input"}, {"--paginate": "pages"})
+    if len(pos) != 1 or pos[0] == "graphql":
+        raise Fail("agile-forge: api needs one REST path; a Forgejo server has no GraphQL", 2)
+    path = "/" + pos[0].lstrip("/").replace("{owner}/{repo}", api.repo)
+    bare = path.split("?")[0]
+    body = None
+    if "input" in o:
+        body = json.loads(sys.stdin.read() if o["input"] == "-" else open(o["input"], encoding="utf-8").read())
+    elif "field" in o:
+        body = dict(f.split("=", 1) for f in o["field"])
+    method = o.get("method", "GET" if body is None else "POST").upper()
+    if method != "GET":
+        m = re.fullmatch(r"/repos/[\w.-]+/[\w.-]+/([\w/]+)", path)
+        if not m or not any(re.fullmatch(p, m.group(1)) and method in ok for p, ok in API_WRITES.items()):
+            raise Fail("agile-forge: api writes only comments, reviews and labels; use git push, agile-forge pr and agile-forge label for the rest", 2)
+        return show(api.call(path, method, body), o)
+    got = None
+    m = re.match(r"^/repos/[^/]+/[^/]+/pulls/(\d+)/comments$", bare)
+    c = re.match(r"^(/repos/[^/]+/[^/]+)/compare/(.+)\.\.\.(.+)$", bare)
+    if m:
+        # GitHub lists a pull request's line comments in one place, Forgejo under each review
+        got = [x for r in api.pages(f"{bare.rsplit('/', 1)[0]}/reviews") if r.get("comments_count") for x in api.call(f"{bare.rsplit('/', 1)[0]}/reviews/{r['id']}/comments")]
+    elif c:
+        got = api.call(path)
+        ahead, behind = got.get("total_commits"), api.call(f"{c.group(1)}/compare/{c.group(3)}...{c.group(2)}").get("total_commits")
+        got["status"] = "diverged" if ahead and behind else "ahead" if ahead else "behind" if behind else "identical"
+        if not got.get("files"):
+            # no list means "nothing changed" only when no commit is ahead
+            if ahead:
+                raise Fail("agile-forge: the server lists no files for this comparison")
+            got["files"] = []
+    elif o.get("pages") and "limit=" not in path:
+        got = api.pages(path)
+    else:
+        got = api.call(path)
+    if re.search(r"/pulls/\d+/files$", bare):
+        for f in got:
+            f["status"] = {"deleted": "removed", "changed": "modified"}.get(f.get("status"), f.get("status"))
+    return show(got, o)
+
+
+def auth_status(api, args):
+    print(f"Logged in to {urllib.parse.urlsplit(api.base).hostname} as {api.call('/user')['login']}")
+    return 0
+
+
+COMMANDS = {
+    ("pr", "list"): pr_list, ("pr", "view"): pr_view, ("pr", "diff"): pr_diff, ("pr", "create"): pr_create, ("pr", "edit"): pr_edit,
+    ("pr", "comment"): pr_comment, ("pr", "review"): pr_review, ("pr", "checks"): pr_checks, ("pr", "checkout"): pr_checkout,
+    ("pr", "ready"): pr_ready, ("pr", "close"): pr_close, ("pr", "merge"): pr_merge,
+    ("run", "list"): run_list, ("run", "view"): run_view, ("run", "watch"): run_watch, ("run", "rerun"): run_rerun, ("run", "cancel"): run_cancel,
+    ("label", "list"): label_list, ("label", "create"): label_create, ("label", "delete"): label_delete,
+    ("repo", "view"): repo_view, ("auth", "status"): auth_status,
+}
+
+
+def main(argv):
+    base = server()
+    if argv[:1] == ["host"]:
+        print("forgejo" if base else "github")
+        return 0
+    if not base:
+        try:
+            os.execvp("gh", ["gh", *argv])
+        except FileNotFoundError:
+            raise Fail("agile-forge: this repository is not on FORGE_URL, and gh is not installed", 127) from None
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__ + "\nCommands: api, " + ", ".join(" ".join(k) for k in COMMANDS))
+        return 0
+    repo = remote_parts(git("remote", "get-url", "origin"))[1]
+    args = []
+    i = 0
+    while i < len(argv):
+        if argv[i] in ("-R", "--repo"):
+            repo = argv[i + 1] if i + 1 < len(argv) else ""
+            i += 1
+        elif argv[i].startswith("--repo="):
+            repo = argv[i][7:]
+        else:
+            args.append(argv[i])
+        i += 1
+    if not re.match(r"^[\w.-]+/[\w.-]+$", repo):
+        raise Fail(f"agile-forge: {repo or 'no value'} is not an owner/repo", 2)
+    run = api_call if args[0] == "api" else COMMANDS.get(tuple(args[:2]))
+    if not run:
+        raise Fail(f"agile-forge: {' '.join(args[:2])} is not supported on a Forgejo server (agile-forge --help)", 2)
+    return run(Api(base, repo), args[1:] if args[0] == "api" else args[2:])
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Fail as e:
+        print(e, file=sys.stderr)
+        sys.exit(e.code)
+    except BrokenPipeError:
+        sys.exit(0)
+    except KeyboardInterrupt:
+        sys.exit(130)

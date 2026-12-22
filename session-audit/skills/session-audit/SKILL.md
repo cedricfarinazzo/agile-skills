@@ -6,6 +6,8 @@ user-invocable: true
 
 # session-audit
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 Answers two questions from session transcripts: does the run work, and does it ship more work for less spend than another run. Then names where the remaining waste is and which skill or agent edit removes it.
 
 Read-only: it reads transcripts, the plugin source and the consumer repo's `gh` history. It edits no skill unless the user asks afterwards.

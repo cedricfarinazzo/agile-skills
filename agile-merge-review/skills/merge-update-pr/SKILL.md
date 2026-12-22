@@ -7,6 +7,8 @@ description: "Rebase PR branch on main: merge --no-ff, resolve conflicts intelli
 
 **On Codex:** run inline under the calling orchestrator, never dispatching an agent; same gates and receipt.
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 ## Purpose
 
 Bring a PR branch up to date with its base and push. `main` below means the PR's base branch: `gh pr view <N> --json baseRefName`, else the configured `base-branch`, else the repo default. Resolve conflicts by understanding both sides — never blindly take one.

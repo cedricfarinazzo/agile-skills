@@ -8,6 +8,8 @@ user-invocable: false
 
 **On Codex:** run inline under the calling orchestrator, never dispatching an agent; same gates and receipt.
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 ## Purpose
 
 PR monitoring + rework for `agile-10-implement`, applied to the pre-merge PR. Invoked per ticket whose PR is open — just-built, or from the rework queue.

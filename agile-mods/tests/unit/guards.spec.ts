@@ -46,6 +46,42 @@ describe('grant backstop', () => {
   })
 })
 
+describe('agile-forge, the gh of a Forgejo server', () => {
+  const line = (command: string) => ({ command })
+  test('a posting call is refused however it is spelled, and reads pass', () => {
+    const reviewer = (command: string) => grantDenial('agile-merge-review:pr-reviewer', 'Bash', line(command))
+    for (const command of ['agile-forge pr comment 4 -b x', '/p/bin/agile-forge pr review 4 --approve', '"agile-forge" pr comment 4 -b x', "agile-fo''rge pr comment 4 -b x", 'bash -c "agile-forge pr comment 4 -b x"', 'echo "$(agile-forge pr comment 4 -b x)"',
+      'X=agile-forge; $X pr comment 5 -b y', 'echo pr comment 5 | xargs agile-forge', 'agile-forge api repos/o/r/issues/4/comments -f body=x', 'agile-forge -R o/r pr comment 4 -b x', `git rebase -x'agile-forge pr comment 5 -b y' HEAD~1`, 'bash <<EOF\nagile-forge pr comment 5 -b y\nEOF']) {
+      expect(`${command}: ${reviewer(command)}`).toContain('never posts')
+    }
+    for (const command of ['agile-forge pr diff 4', 'agile-forge pr view 4 --json headRefOid', 'grep -rn "agile-forge pr comment" docs/', 'cat src/forge && ls forge', 'forge test --match-test x']) expect(reviewer(command)).toBeUndefined()
+  })
+  test('a branch or a folder of that name stays itself', () => {
+    expect(pushPlanOf('git push origin agile-forge')).toEqual(pushPlanOf('git push origin agile-xorge') && JSON.parse(JSON.stringify(pushPlanOf('git push origin agile-xorge')).replaceAll('agile-xorge', 'agile-forge')))
+  })
+  test('a merge is read, pinned and tied to one PR', () => {
+    expect(mergeTargetOf('Bash', line(`agile-forge pr merge 42 --squash --match-head-commit ${SHA}`))).toEqual({ pr: 42, head: SHA })
+    expect(mergeFormProblem(line('agile-forge pr merge --squash').command)).toContain('by PR number')
+    expect(guardedCall('Bash', line('agile-forge pr merge 42'))).toBe(true)
+  })
+  test('the server\'s other doors are shut in the loop', () => {
+    const door = (command: string) => sideDoorDenial('Bash', line(command))
+    for (const command of ['curl -X POST https://forge.example.com/api/v1/repos/o/r/pulls/4/merge -d {}', 'curl https://forge.example.com/api/v1/repos/o/r/pulls/$N/merge -d {}', 'fj pr merge 4', 'tea pr merge 4', 'agile-forge api -X POST repos/o/r/pulls/4/merge',
+      'curl -X PUT https://forge.example.com/api/v1/repos/o/r/contents/a', 'curl --request POST https://forge.example.com/api/v1/repos/o/r/branches', 'agile-forge api -X POST repos/o/r/contents/a', 'agile-forge frobnicate',
+      ...['-sXPOST', '-X "DELETE"', "-X'PUT'", '-sd x=1', '-F a=b', '--form a=b', '--json {}', '-T f', '--data-raw x', '-K cfg'].map(o => `curl ${o} https://forge.example.com/api/v1/repos/o/r/pulls/4`), 'B=https://f.example.com/api/v1; curl -X POST $B/repos/o/r/branches',
+      'bash -c "curl -X POST https://f.example.com/api/v1/repos/o/r/branches"', 'python3 - <<EOF\nrequests.post("https://f.example.com/api/v1/repos/o/r/branches")\nEOF', 'wget --post-data x https://f.example.com/api/v1/repos/o/r/branches',
+      'bash -c "fj pr merge 4"', 'fj pr create x', 'fj pr edit 4 body', 'tea pulls approve 4', 'gh api -X DELETE "repos/o/r#/issues/1/labels"', 'agile-forge api -X DELETE repos/o/../issues/1/labels',
+      // the API's root in a variable, text piped to a shell, options before the group, a second request, options in a variable
+      'curl -X POST "$B/repos/o/r/pulls/4/merge"', 'curl -X POST "$B/repos/o/r/branches"', 'wget --method=POST $B/repos/o/r/pulls/4/merge', 'echo "curl -X POST https://f.example.com/api/v1/repos/o/r/branches" | sh', 'cat <<EOF | bash\ncurl -X POST https://f.example.com/api/v1/repos/o/r/branches\nEOF', 'printf "fj pr merge 4" | bash', 'echo pr merge 4 | xargs fj', 'echo https://f.example.com/api/v1/repos/o/r/branches | xargs curl -X POST',
+      'fj -H f.example.com pr merge 4', 'fj --host=x pr merge 4', 'fj $G merge 4 pr', 'fj pr $V 4', '/usr/bin/fj pr merge 4', 'tea pr --repo o/r merge 4', 'env fj pr merge 4', 'curl https://f.example.com/api/v1/repos/o/r/pulls --next -X POST https://f.example.com/api/v1/repos/o/r/branches', 'curl -G https://f.example.com/api/v1/repos/o/r/pulls -: -d x https://f.example.com/api/v1/repos/o/r/branches', 'curl --output --get -d x https://f.example.com/api/v1/repos/o/r/branches', 'curl $OPTS https://f.example.com/api/v1/repos/o/r/branches', 'O="-X POST"; curl $O/ https://f.example.com/api/v1/repos/o/r/branches', 'curl -H "X-HTTP-Method-Override: DELETE" https://f.example.com/api/v1/repos/o/r/branches/a', 'curl --req POST https://f.example.com/api/v1/repos/o/r/branches', 'echo "$(curl -X POST https://f.example.com/api/v1/repos/o/r/branches)"', 'git commit -m "curl -X POST https://f.example.com/api/v1/repos/o/r/branches" && git log -1 --format=%B | sh', `node -e 'fetch("https://f.example.com/api/v1/repos/o/r/branches",{method:"POST"})'`]) {
+      expect(`${command}: ${door(command)}`).toContain(': the loop ')
+    }
+    for (const command of ['agile-forge pr create --title x --body y', 'agile-forge run watch 9 --exit-status', 'agile-forge host', 'curl https://forge.example.com/api/v1/repos/o/r/pulls/4', 'grep -rn "/pulls/4/merge" docs/', 'curl -sS -H "Accept: x" -o f https://f.example.com/api/v1/repos/o/r/pulls | jq .', 'curl -s "$B/repos/o/r/pulls?limit=5" 2>/dev/null | jq -r .[].id | sort', 'X=$(curl -s https://f.example.com/api/v1/repos/o/r/pulls/4)', 'for i in 1 2; do curl -s https://f.example.com/api/v1/repos/o/r/pulls/$i; done', 'npm test && git commit -m "doc: https://f.example.com/api/v1/repos/o/r"', 'pytest tests/api/v1/repos/test_a.py', 'npm run tea', 'gh api repos/o/r/pulls/4/files | python3 -c "print(1)"', 'fj whoami', 'fj -H f.example.com pr view 4 files', 'fj pr view 4 diff', 'tea pr list', 'git commit -m "doc: curl -X POST /api/v1/repos/o"', 'curl -X POST http://localhost:8000/api/v1/orders -d {}', 'agile-forge api repos/o/r/issues/4/comments -f body=x']) {
+      expect([command, door(command)]).toEqual([command, undefined])
+    }
+  })
+})
+
 describe('review coverage', () => {
   test('counts whole git show and cat-file reads, not partial or computed ones', () => {
     expect(readsOf(`git show ${SHA}:src/a.ts && git -C /w show ${SHA}:b.ts | cat -n`)).toEqual([{ sha: SHA, path: 'src/a.ts' }, { sha: SHA, path: 'b.ts' }])

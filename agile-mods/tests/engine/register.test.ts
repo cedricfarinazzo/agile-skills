@@ -39,6 +39,17 @@ describe('merge guard through the engine', () => {
     expect(w.tools.filter(t => t.startsWith('gh pr merge'))).toHaveLength(1)
   })
 
+  test('on a Forgejo repository the gates ask agile-forge, and hold its merge', async ($, on) => {
+    const w = world(on, { forge: true, gh: { 'agile-forge pr view 7': { stdout: JSON.stringify({ headRefOid: SHA, state: 'OPEN' }) } } })
+    await start($)
+    await $.tool.call({ tool: 'Skill', skill: 'agile-merge-review:agile-11-merge-train' } as never)
+    const r = await $.tool.call({ tool: 'Bash', command: `agile-forge pr merge 7 --squash --match-head-commit ${OTHER}` } as never)
+    expect(said(r)).toContain('is not the PR head')
+    expect(w.ran).toContain('agile-forge pr view 7 --json headRefOid,state')
+    expect(w.ran.some(x => x.startsWith('gh '))).toBe(false)
+    expect(w.tools.some(t => t.startsWith('agile-forge pr merge'))).toBe(false)
+  })
+
   test('when gh fails, the merge is refused', async ($, on) => {
     world(on)
     await start($)

@@ -31,7 +31,7 @@ export function liveOf(agents: { type: string; status?: string; description?: st
     const phase = phaseOfAgent(a.type)
     if (!phase || (a.status && ENDED.has(a.status))) continue
     const text = a.description ?? ''
-    const pr = text.match(/(?:\/pull\/|#|\bPR\s*#?)(\d+)/i)?.[1]
+    const pr = text.match(/(?:\/pulls?\/|#|\bPR\s*#?)(\d+)/i)?.[1]
     const key = text.match(TICKET_KEY)?.[0] ?? (pr ? board.prs[pr]?.key : undefined)
     if (key) live[key] = phase
   }

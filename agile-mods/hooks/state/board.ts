@@ -120,7 +120,7 @@ export const EMPTY: Board = { tickets: {}, order: [], prs: {}, prOrder: [] }
 
 export const TICKET_KEY = /\b[A-Z][A-Z0-9]+-\d+\b/
 const KEY_ONLY = /^[A-Z][A-Z0-9]+-\d+$/
-export const PR_REF = /(?:\/pull\/|#|\bPR\s*#?)(\d+)/i
+export const PR_REF = /(?:\/pulls?\/|#|\bPR\s*#?)(\d+)/i
 const PHASE = /agile:phase=([a-z_]+)/g
 const SHA = /^[0-9a-f]{40}$/
 /** agile-10-implement's `story-points-field` default. */
@@ -274,7 +274,7 @@ export function observeStart(prior: Board, tool: string, args: Record<string, un
     const seen = next.prs[pr]?.seen ?? {}
     return withPr(next, pr, { step, seen: { ...seen, [step]: (seen[step] ?? 0) + 1 } })
   }
-  const merge = tool === 'Bash' ? str(args.command).match(/\bgh pr merge\s+(\d+)/) : null
+  const merge = tool === 'Bash' ? str(args.command).match(/\b(?:gh|agile-forge) pr merge\s+(\d+)/) : null
   if (merge) return withPr(board, Number(merge[1]), { step: '3f merge' })
   if (tool.endsWith('__merge_pull_request') && typeof args.pullNumber === 'number') return withPr(board, args.pullNumber, { step: '3f merge' })
   return board
@@ -310,7 +310,7 @@ export function applyPrs(prior: Board, rows: PrRow[], now: number): Board {
     const createdAt = time(row.createdAt)
     const relevant = row.state === 'OPEN' || board.prs[row.number] || keys.some(k => board.tickets[k]) || (board.since !== undefined && createdAt !== undefined && createdAt >= board.since)
     if (!relevant) continue
-    const repo = str(row.url).match(/^(https:\/\/[^\s]+?)\/pull\/\d+$/)?.[1]
+    const repo = str(row.url).match(/^(https:\/\/[^\s]+?)\/pulls?\/\d+$/)?.[1]
     if (repo && !board.repo) board = { ...board, repo }
     const mergedAt = time(row.mergedAt)
     board = withPr(board, row.number, {

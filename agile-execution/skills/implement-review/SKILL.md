@@ -8,6 +8,8 @@ user-invocable: false
 
 **On Codex:** run inline, reading all six lenses in one pass, never dispatching an agent; same receipt and publication gate.
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 ## Purpose
 
 **The implementing developer's own self-review.** You wrote this code in `implement-code`; now read it across six lenses before handing it over, and the findings get fixed in the same branch (the orchestrator loops back into `implement-code`). Ask "did I miss anything obvious?" — not "is this good enough to merge".

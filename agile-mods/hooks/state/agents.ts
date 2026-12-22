@@ -31,7 +31,7 @@ const touch = (stats: Stats, id: string, now: number, patch: Partial<AgentStat>)
 /** Folds the start of an agent's tool call. */
 export function noteCall(stats: Stats, id: string, tool: string, args: Record<string, unknown>, now: number): Stats {
   const command = tool === 'Bash' && typeof args.command === 'string' ? args.command : ''
-  const run = command.match(/\bgh\s+run\s+watch\s+(\d+)/)?.[1]
+  const run = command.match(/\b(?:gh|agile-forge)\s+run\s+watch\s+(\d+)/)?.[1]
   return touch(stats, id, now, { last: command ? command.trim().split(/\s+/).slice(0, 3).join(' ') : tool, wait: run ? `run ${run}` : undefined })
 }
 

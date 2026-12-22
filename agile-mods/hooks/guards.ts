@@ -447,7 +447,7 @@ export function guardsPrune(host: Host, now: number, ended: (ticket: string) => 
 
 /** Whether a guard covers this call (a merge, a push, an edit or post): checked from the call alone, for a hook that could not run. */
 export const guardedCall = (tool: string, args: Record<string, unknown>) =>
-  !!mergeTargetOf(tool, args) || (tool === 'Bash' && /\bgit\b.*\bpush\b|\bgh\b.*\b(pr|issue|api)\b/.test(String(args.command ?? ''))) || ['Write', 'Edit', 'NotebookEdit'].includes(tool) || /^mcp__.+__(add|create|update|edit|transition|merge|push|executeWrite|executeDestructive|issue_write|pull_request_review_write)/.test(tool)
+  !!mergeTargetOf(tool, args) || (tool === 'Bash' && /\bgit\b.*\bpush\b|\b(gh|agile-forge)\b.*\b(pr|issue|api)\b/.test(String(args.command ?? ''))) || ['Write', 'Edit', 'NotebookEdit'].includes(tool) || /^mcp__.+__(add|create|update|edit|transition|merge|push|executeWrite|executeDestructive|issue_write|pull_request_review_write)/.test(tool)
 
 /** Whether a loop has started in this session, for the board's refresh. */
 export const loopRunning = () => loopActive

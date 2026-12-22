@@ -7,6 +7,8 @@ description: "Process every open PR sequentially: rebase → deep review → fix
 
 **On Codex:** run every PR phase inline (`concurrency=0`), never dispatching an agent; same gates, reviewed-sha check and receipts.
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 ## Purpose
 
 Clears the open-PR queue safely. Composes `merge-update-pr` / `merge-review-pr` / `merge-fix-until-satisfied` / `merge-jira-postmortem` and adds the multi-PR layer: ordering, cross-PR conflict detection, Jira state, and the final report.

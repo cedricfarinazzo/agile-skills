@@ -7,6 +7,8 @@ description: "Autonomously build the active sprint/board in Jira dependency orde
 
 **On Codex:** run every phase inline (`concurrency=0`), never dispatching an agent; same gates, markers and receipts.
 
+**On a Forgejo or Gitea repository** (`forge: forgejo` in the Skill configuration): run every `gh` command below as `agile-forge`, same arguments. It comes with the `agile-forge` plugin; without it, stop and say so.
+
 ## Purpose
 
 Clears the build queue: every eligible `To Do` Story on the active board becomes an open, self-reviewed PR at `In Review`, in Jira dependency order, unattended. `agile-11-merge-train` then clears the merge queue (open PR → `main`). An ambiguous ticket goes back as Needs Info; never guess its spec.
