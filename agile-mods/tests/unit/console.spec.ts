@@ -133,13 +133,13 @@ describe('console rows', () => {
       { at: 590_000, rule: '3f' as const, text: 'agile-mods: PR #42: CI run read green once.', agent: 'merge-session' },
       { at: 599_000, rule: 'push' as const, text: 'agile-mods: the loop never pushes to main' },
     ]
-    const receipts = [{ agent: 'agile-merge-review:pr-reviewer', at: 1, pr: 42, issues: ['no reviewed sha'] }, { agent: 'agile-execution:ticket-validator', at: 2, issues: [] }]
+    const receipts = [{ agent: 'agile-merge-review:pr-reviewer', at: 1, pr: 42, issues: ['no reviewed sha'] }, { agent: 'agile-execution:ticket-planner', at: 2, issues: [] }]
     const out = plain(consoleRows('guards', sample(), ctx({ refusals, receipts }), 60))
     expect(out.indexOf('never pushes to main')).toBeLessThan(out.indexOf('CI run read green once'))
     expect(out).toContain('by merge-session')
     expect(out).toContain('2 refused')
     expect(out).toContain('✖ pr-reviewer')
-    expect(out).toContain('✔ ticket-validator')
+    expect(out).toContain('✔ ticket-planner')
   })
 
   test('links tab', () => {

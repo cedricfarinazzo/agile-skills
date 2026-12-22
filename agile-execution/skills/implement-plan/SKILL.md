@@ -16,7 +16,7 @@ Planning phase for `agile-10-implement`, invoked with a validated ticket. Produc
 
 ## Read everything before planning
 
-- **The ticket, re-fetched in full** (`mcp__atlassian__getJiraIssue`: description, *every* AC, DoD, technical notes). This is the spec of record — plan from it, never from memory or from prior-context assumptions about what it "probably" says. If a planned change contradicts an AC (column list, table shape, API surface), stop and re-read: the AC wins.
+- **The ticket, re-fetched in full** (`mcp__atlassian__getJiraIssue`: description, *every* AC, DoD, technical notes). What `implement-validate` just fetched in this context counts. This is the spec of record — plan from it, never from memory or from prior-context assumptions about what it "probably" says. If a planned change contradicts an AC (column list, table shape, API surface), stop and re-read: the AC wins.
 - **ADR** — stack, API style, auth, data model, infra constraints.
 - **Specs UI** — every screen and every state (default / loading / empty / error / success) for UI Stories.
 - **PRD** — the edge-case context behind the ACs.

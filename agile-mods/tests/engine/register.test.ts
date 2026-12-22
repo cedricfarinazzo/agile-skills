@@ -441,7 +441,7 @@ describe('refresh through the engine', () => {
     await w.clock.advance(3_000)
     expect(lists()).toBe(1)
     // a dispatch 3 s later lands inside the gap
-    await $.tool.call({ tool: 'Agent', subagent_type: 'agile-execution:ticket-validator', description: 'VC-1' } as never)
+    await $.tool.call({ tool: 'Agent', subagent_type: 'agile-execution:ticket-planner', description: 'VC-1' } as never)
     await w.clock.advance(3_000)
     expect(lists()).toBe(1)
     await w.clock.advance(5_000)

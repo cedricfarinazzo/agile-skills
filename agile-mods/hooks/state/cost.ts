@@ -25,13 +25,11 @@ export const AGENT_MODEL: Record<string, Model> = {
   'fix-until-satisfied': 'sonnet',
   'jira-postmortem': 'sonnet',
   'merge-session': 'sonnet',
-  'pr-publisher': 'sonnet',
   'pr-reviewer': 'opus',
   'pr-updater': 'sonnet',
   'review-lens': 'sonnet',
   'self-reviewer': 'sonnet',
   'ticket-planner': 'opus',
-  'ticket-validator': 'sonnet',
 }
 
 /** The model of a loop agent type (`agile-execution:build-implementer`); undefined for any other agent. */

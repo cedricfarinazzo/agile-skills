@@ -680,7 +680,7 @@ describe('receipts hook', () => {
     await receiptsCommand(host, 'clear')
     await receiptsAfter(host, 'Agent', { subagent_type: 'general-purpose', description: 'x' }, done('Here is it'))
     await receiptsAfter(host, 'Agent', { subagent_type: 'agile-merge-review:pr-reviewer', description: 'review PR #4' }, done('## PR #4 Review'))
-    await receiptsAfter(host, 'Agent', { subagent_type: 'agile-execution:ticket-validator', description: 'VC-1' }, done('verdict: pass'))
+    await receiptsAfter(host, 'Agent', { subagent_type: 'agile-execution:ticket-planner', description: 'VC-1' }, done('verdict: pass'))
     expect((store.get('receipts') as unknown[]).length).toBe(2)
     expect(toasts).toEqual(['receipt pr-reviewer: no reviewed sha · /receipts'])
     expect(await receiptsCommand(host, '')).toContain('PR #4')
@@ -697,7 +697,7 @@ describe('receipts hook', () => {
 
   test('a stored list survives a restart', async () => {
     const { host, store } = fakeHost()
-    store.set('receipts', [{ agent: 'agile-execution:pr-publisher', at: 1, issues: ['preamble'] }])
+    store.set('receipts', [{ agent: 'agile-execution:build-implementer', at: 1, issues: ['preamble'] }])
     await receiptsStart(host)
     expect(await receiptsCommand(host, '')).toContain('preamble')
   })

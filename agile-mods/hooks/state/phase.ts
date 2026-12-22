@@ -13,15 +13,13 @@ export type Phase = (typeof BUILD_PHASES)[number] | 'handoff' | 'monitor'
 export const STALE_MS = 10 * 60_000
 
 const AGENT_PHASE: [RegExp, Phase][] = [
-  [/(^|:)ticket-validator$/, 'validate'],
   [/(^|:)ticket-planner$/, 'plan'],
   [/(^|:)build-implementer$/, 'implement'],
-  [/(^|:)pr-publisher$/, 'pr'],
   [/(^|:)(self-reviewer|review-lens)$/, 'review'],
   [/(^|:)build-monitor$/, 'monitor'],
 ]
 
-/** The phase a loop agent type runs; undefined for the merge side and for session agents, which run them all. */
+/** The phase a loop agent type runs, the last one for an agent that runs two (`liveNow` tells which); undefined for the merge side and for session agents, which run them all. */
 export const phaseOfAgent = (type: string): Phase | undefined => AGENT_PHASE.find(([re]) => re.test(type))?.[1]
 
 const ENDED = new Set(['completed', 'failed', 'stopped', 'killed', 'cancelled', 'error'])
@@ -66,9 +64,16 @@ export type PhaseNow = {
   stale: boolean
 }
 
+/** ticket-planner validates before it plans and build-implementer opens the PR after the code: the ticket's last marker tells which half is running. */
+function liveNow(t: Ticket, live: Phase): Phase {
+  if (live === 'plan' && !t.phase) return 'validate'
+  if (live === 'implement' && t.phase === 'implement') return 'pr'
+  return live
+}
+
 export function phaseOf(t: Ticket, live: Phase | undefined, now: number): PhaseNow {
   const done = t.phase
-  if (live) return { now: live, ...(done && { done }), source: 'agent', stale: false }
+  if (live) return { now: liveNow(t, live), ...(done && { done }), source: 'agent', stale: false }
   if (!done && t.category !== undefined && t.category !== 'indeterminate') return { now: 'queued', source: 'marker', stale: false }
   const next = done ? after(t, done) : 'validate'
   if (done && next === undefined) return { now: 'unknown', done, source: 'marker', stale: false }

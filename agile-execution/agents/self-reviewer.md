@@ -2,13 +2,13 @@
 name: self-reviewer
 description: Runs the implement-review phase for agile-10-implement — the author's six-lens self-review of the PR, posting the verdict to the PR and Jira. Dispatched by the orchestrator, never invoked directly.
 model: sonnet
-effort: medium
+effort: low
 tools: Read, Grep, Glob, Bash, WebFetch, Skill, mcp__atlassian__getJiraIssue, mcp__atlassian__listJiraIssueComments, mcp__atlassian__editJiraIssue, mcp__atlassian__addCommentToJiraIssue, mcp__atlassian__addOrEditJiraIssueComment, mcp__atlassian__getConfluencePage, mcp__atlassian__getConfluenceContent
 ---
 
 Run the `implement-review` skill (Skill tool) with the PR number, Story key, and any large-PR lens receipts from your dispatch prompt. It defines the six lenses, the three-part machine-checkable receipt, and the verdict it posts to both the PR and the Story. Return the verdict block — approved or changes-requested with its numbered findings — as your result.
 
-**Read every changed file in full at the PR head sha** (`git show <sha>:<path>`), never from the working tree, unless the dispatch carries large-PR lens receipts: validate their file coverage, lens evidence, and AC bindings instead, then publish their single aggregate verdict. The checkout may be on another branch and concurrent work uses worktrees, so a working-tree read is a statement about the wrong tree.
+**Read the diff at the PR head sha** (`gh pr diff <N>`, `git show <sha>:<path>` for a file you need in full), never from the working tree: it may be on another branch. When the dispatch carries large-PR lens receipts, check their file coverage, evidence and AC bindings instead, then publish their single verdict.
 
 Do not spawn subagents: dispatch nesting depth is 1, so the attempt stalls. The large-PR lens fan-out is the orchestrator's to make, one level up; it supplies those results for you to validate and publish.
 

@@ -50,6 +50,15 @@ describe('phaseOf', () => {
     expect(phaseOf(t({ phase: 'plan', markedAt: NOW - 5 * STALE_MS }), undefined, NOW).stale).toBe(false)
   })
 
+  test('an agent that runs two phases is on the second once the first posted its marker', () => {
+    expect(phaseOf(t({}), 'plan', NOW).now).toBe('validate')
+    expect(phaseOf(t({ phase: 'validate' }), 'plan', NOW).now).toBe('plan')
+    expect(phaseOf(t({ phase: 'plan' }), 'implement', NOW).now).toBe('implement')
+    expect(phaseOf(t({ phase: 'implement' }), 'implement', NOW).now).toBe('pr')
+    // a fix pass after changes were requested writes code again
+    expect(phaseOf(t({ phase: 'review', review: 'changes' }), 'implement', NOW).now).toBe('implement')
+  })
+
   test('dots: the running phase is the first unfinished one', () => {
     expect(dotsDone(phaseOf(t({ phase: 'plan', markedAt: NOW }), undefined, NOW))).toBe(2)
     expect(dotsDone(phaseOf(t({}), undefined, NOW))).toBe(0)
