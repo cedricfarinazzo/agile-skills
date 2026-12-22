@@ -5,8 +5,8 @@
 | Mode | What runs |
 |---|---|
 | `concurrency=0` | Every phase inline, no agent, no worktree |
-| `concurrency=1` (default) | Each phase in its named `agile-execution:*` agent, one ticket at a time |
-| `concurrency=N>1` | Up to N independent tickets in flight, one git worktree per ticket shared by its whole phase chain. A finished ticket frees its slot at once |
+| `concurrency=1` | Each phase in its named `agile-execution:*` agent, one ticket at a time |
+| `concurrency=N>1` (default `2`) | Up to N independent tickets in flight, one git worktree per ticket shared by its whole phase chain. A finished ticket frees its slot at once |
 
 Under `N>1` the phases still run one at a time within a ticket, and each phase agent works in the ticket's worktree by absolute path. The shared Docker stack stays serial in every mode, so PR monitoring and rework are sequential, and the merge train is always sequential.
 
@@ -19,7 +19,7 @@ Classified automatically.
 | Stack-free | lint, unit, typecheck, migration history-linearity | Run locally in the worktree |
 | Stack-bound | integration, e2e, apply-on-fresh-DB | Deferred to CI, because a worktree cannot hold the shared Docker stack; the PR gets the `integration-deferred` label |
 
-A project whose "unit" tests hit the database must run `concurrency=1`.
+A project whose "unit" tests hit the database, or whose CI does not run integration and e2e on pull requests, runs `concurrency=1`: the skill steps down to it and says so. Set `max-build-concurrency: 1` to always build one ticket at a time.
 
 ## Worktree cleanup
 

@@ -59,10 +59,10 @@ Dispatch gotchas:
 The project has a single shared Docker Compose stack, so stack access is strictly serial in every mode.
 
 - **`concurrency=0` — fully inline.** Every phase runs in the orchestrator's own context via the Skill tool; no `Agent` call at any layer. Same sequence, resume logic, and receipts (written out and checked explicitly). Required when this skill is itself invoked from a dispatched context (dispatch nesting depth is 1).
-- **`concurrency=1` (default) — one ticket at a time**, each phase dispatched to its named agent, no worktree.
-- **`concurrency=N>1` — up to N tickets in flight**, each in its own git worktree, running the same per-phase chain independently: one planning, one implementing and one in a fix cycle at the same time is the intended steady state, and a finished ticket frees its slot at once. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-10-implement/references/concurrency.md` before the first dispatch: worktree setup, admission control, what is deferred to CI, cleanup. It needs CI to run integration and e2e on pull requests; otherwise use `concurrency=1`.
+- **`concurrency=1` — one ticket at a time**, each phase dispatched to its named agent, no worktree.
+- **`concurrency=N>1` (default `2`) — up to N tickets in flight**, each in its own git worktree, running the same per-phase chain independently: one planning, one implementing and one in a fix cycle at the same time is the intended steady state, and a finished ticket frees its slot at once. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-10-implement/references/concurrency.md` before the first dispatch: worktree setup, admission control, what is deferred to CI, cleanup. It needs CI to run integration and e2e on pull requests; otherwise use `concurrency=1`.
 
-**Step down one rung when a mode is unavailable, and say which:** no worktrees → `1`; no agent dispatch (already inside a dispatched context, or no agent tooling) → `0`.
+**Step down one rung when a mode is unavailable, and say which:** no worktrees, CI that does not run integration and e2e on pull requests, or "unit" tests that need the stack → `1`. Check these before the first dispatch, for the default as for an explicit `N`; no agent dispatch (already inside a dispatched context, or no agent tooling) → `0`.
 
 **A dead subagent's work is still in its tree.** `git status --porcelain` and `git log --oneline @{u}..` there show what got done: resume from that before re-dispatching.
 
@@ -80,11 +80,11 @@ From the consumer repo's `CLAUDE.md/AGENTS.md` (`## Skill configuration`); the s
 - **`backlog-status-name`** (default `Backlog`), `board-id` / `board-type` (pin when auto-detection is ambiguous).
 - **`story-points-field`** (default `customfield_10016`), `base-branch` (repo default), `branch-prefix` (default `feature/`).
 - **Lint / unit / integration commands** per touched path family, auto-classified into stack-free vs stack-bound tiers. "Unit" tests that hit the DB are stack-bound → `concurrency=1`.
-- **`max-build-concurrency`** — per-repo default for `concurrency`. Default `1`.
+- **`max-build-concurrency`** — per-repo default for `concurrency`. Default `2`.
 
 ## Input
 
-Optional. Explicit ticket keys → just those; default is the whole active sprint. `concurrency=N` — the arg wins, else `max-build-concurrency`, else `1`.
+Optional. Explicit ticket keys → just those; default is the whole active sprint. `concurrency=N` — the arg wins, else `max-build-concurrency`, else `2`.
 
 ## Autonomy
 

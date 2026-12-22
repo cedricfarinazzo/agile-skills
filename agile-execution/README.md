@@ -10,7 +10,7 @@ Part of [agile-skills](../README.md). Needs the Atlassian MCP and `gh`.
 |---|---|---|
 | `agile-10-implement` | Builds every eligible ticket: validate, plan, code, PR, self-review, move to In Review, watch the PR | "implement the sprint", "work the sprint", "pick up tickets", "implement story PROJ-XXX", "start coding" |
 
-Six `implement-*` sub-skills do the phases. They are `user-invocable: false`: hidden from the `/` menu, called by the orchestrator. Arguments: optional ticket keys (for example `PROJ-123`; default is the whole active sprint) and `concurrency=N` (default `1`).
+Six `implement-*` sub-skills do the phases. They are `user-invocable: false`: hidden from the `/` menu, called by the orchestrator. Arguments: optional ticket keys (for example `PROJ-123`; default is the whole active sprint) and `concurrency=N` (default `2`).
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ Read from the repo's `CLAUDE.md` or `AGENTS.md` under `## Skill configuration`.
 | `story-points-field` | `customfield_10016` | Where points live |
 | `base-branch`, `branch-prefix` | repo default, `feature/` | Branching |
 | lint, unit, integration commands | looked up from the repo when absent | Per stack; sorted into stack-free and stack-bound tiers for concurrent builds |
-| `max-build-concurrency` | `1` | Default for `concurrency=N` |
+| `max-build-concurrency` | `2` | Default for `concurrency=N`. Drops to `1` when CI does not run integration and e2e on pull requests, or when unit tests need the Docker stack |
 
 ## What it asks you
 

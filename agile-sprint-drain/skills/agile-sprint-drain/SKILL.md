@@ -32,7 +32,7 @@ Outer scheduler that removes the human from the implement ↔ merge alternation.
 - Always pass the admitted tickets as explicit `keys=` to `agile-10-implement`. Claude phase dispatch uses `concurrency=min(N, keys)`; Claude session dispatch and Codex use `concurrency=0`. The child parameter controls execution only; this skill owns the positive WIP cap `N`.
 - Retired items keep their slot; if retired items hold every slot → STUCK.
 - Starting over the limit (open PRs from an earlier run) admits nothing until `wip < N`; say so in the banner.
-- Resolve the admission limit `N` before normalizing child execution: a positive requested `concurrency=N`, else a positive `max-build-concurrency`, else `1`. An explicit `concurrency=0` selects inline execution with that configured/default positive admission limit. Never use zero as the WIP cap. State both `N` and the execution mode in the first banner.
+- Resolve the admission limit `N` before normalizing child execution: a positive requested `concurrency=N`, else a positive `max-build-concurrency`, else `2`. An explicit `concurrency=0` selects inline execution with that configured/default positive admission limit. Never use zero as the WIP cap. State both `N` and the execution mode in the first banner.
 
 Why: merges are sequential and each moves the base, so every open PR pays a rebase and a fresh CI run per merge ahead of it — O(P²) for P open PRs, shipping nothing sooner.
 

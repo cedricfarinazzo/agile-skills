@@ -12,7 +12,7 @@ Part of [agile-skills](../README.md). Needs the Atlassian MCP and `gh`, and **bo
 
 | Argument | Default | Effect |
 |---|---|---|
-| `concurrency=N` | `max-build-concurrency`, else `1` | WIP limit on the whole chain: tickets started but not merged, plus open PRs |
+| `concurrency=N` | `max-build-concurrency`, else `2` | WIP limit on the whole chain: tickets started but not merged, plus open PRs |
 | `dispatch=phase\|session` | `phase` | `session` runs each pass in a build session and a fresh merge session ([Dispatch modes](docs/dispatch.md)) |
 | `max-merges=N` | unbounded | Stop as PAUSED after N merges; re-invoke to continue |
 
