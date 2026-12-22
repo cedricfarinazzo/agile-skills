@@ -112,7 +112,7 @@ export function ticketOfText(board: Board, text: string): string | undefined {
 
 const JIRA_WRITE = /^mcp__.+__(editJiraIssue|addCommentToJiraIssue|addOrEditJiraIssueComment|transitionJiraIssue)$/
 /** A command that starts with git or gh doing branch or PR work (after any `VAR=x` words). */
-const BRANCH_WORK = /^\s*(?:\w+=\S*\s+)*(?:git\s+(?:-C\s+(?:"[^"]*"|'[^']*'|\S+)\s+)?(?:push|checkout|switch|branch|worktree\s+add)\b|gh\s+pr\s+(?:create|edit|merge|ready|checkout)\b)/
+const BRANCH_WORK = /^\s*(?:\w+=\S*\s+)*(?:git\s+(?:-C\s+(?:"[^"]*"|'[^']*'|\S+)\s+)?(?:push|checkout|switch|branch|worktree\s+add)\b|(?:gh|agile-forge)\s+pr\s+(?:create|edit|merge|ready|checkout)\b)/
 
 /**
  * The commands a shell line runs: split on `&&`, `||`, `;`, `|` and newlines that are outside quotes,
@@ -176,7 +176,7 @@ export function strongTicket(board: Board, tool: string, args: Record<string, un
   // each command of the line that is itself branch or PR work, and the one ticket they all name
   const tickets = new Set<string>()
   for (const cmd of commandsOf(args.command).filter(c => BRANCH_WORK.test(c))) {
-    const pr = cmd.match(/\bgh\s+pr\s+(?:merge|edit|ready|checkout)\s+(?:-\S+\s+)*#?(\d+)/)?.[1]
+    const pr = cmd.match(/\b(?:gh|agile-forge)\s+pr\s+(?:merge|edit|ready|checkout)\s+(?:-\S+\s+)*#?(\d+)/)?.[1]
     const key = ticketOfText(board, cmd) ?? (pr && keysOfPr(board.prs[pr]).length === 1 ? board.prs[pr]!.key : undefined)
     if (key) tickets.add(key)
   }

@@ -59,7 +59,7 @@ class Server:
 
         self.http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.http.server_port}"
-        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+        threading.Thread(target=self.http.serve_forever, args=(0.01,), daemon=True).start()
 
     def get(self, path, value):
         self.answers[("GET", "/repos/o/r/" + path)] = value
@@ -260,3 +260,17 @@ def test_api_writes_comments_only(s):
     for path in ("pulls/7/merge", "contents/a", "branches", "pulls/7/update"):
         assert forge(s, "api", "-X", "POST", f"repos/o/r/{path}").returncode == 2
     assert len(s.writes()) == 1
+
+
+@pytest.mark.parametrize("path", ["repos/o/r#/issues/1/comments", "repos/o/r%23/issues/1/comments", "repos/../r/issues/1/comments", "repos/o/r/issues/1/comments?x=1", "repos/o/r/issues/1/comments\n", "repos/o/r\\/issues/1/comments"])
+def test_api_refuses_a_path_the_server_would_read_otherwise(s, path):
+    for method in ("POST", "DELETE"):
+        assert forge(s, "api", "-X", method, path).returncode == 2
+    assert s.seen == []
+
+
+def test_api_methods_are_held_per_endpoint(s):
+    assert forge(s, "api", "-X", "DELETE", "repos/o/r/pulls/7/reviews").returncode == 2
+    assert forge(s, "api", "-X", "PATCH", "repos/o/r/issues/7/comments").returncode == 2
+    assert forge(s, "-R", "../x", "pr", "list").returncode != 0
+    assert s.seen == []

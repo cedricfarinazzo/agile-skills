@@ -1,5 +1,4 @@
 import type { AgentInfo } from 'claude-code'
-import { asGh } from './state/guards.ts'
 
 /** A PR as `gh pr list --json number,title,headRefName,headRefOid,state,createdAt,mergedAt,url,additions,deletions` reports it. */
 export type PrRow = { number: number; title?: string; headRefName?: string; headRefOid?: string; state?: string; createdAt?: string; mergedAt?: string | null; url?: string; additions?: number; deletions?: number }
@@ -66,8 +65,4 @@ export type Host = {
 /** A finished `tool.call` as the hooks read it: the text the model got, or undefined on a deny or error. */
 export type Finished = { text: string | undefined; isError: boolean; denied: boolean }
 
-/** A tool call's arguments; in a Bash command `agile-forge` reads as `gh`, whose arguments it takes. */
-export const argsOf = (e: object): Record<string, unknown> => {
-  const args = e as unknown as Record<string, unknown>
-  return typeof args.command === 'string' && args.command.includes('agile-forge') ? { ...args, command: asGh(args.command) } : args
-}
+export const argsOf = (e: object) => e as unknown as Record<string, unknown>

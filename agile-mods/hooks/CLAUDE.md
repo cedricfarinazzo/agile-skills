@@ -9,7 +9,7 @@ Don't reopen these without the maintainer.
 **Trust**
 - A guard never takes the model's word. It checks GitHub, git and the engine at the moment of the call. A receipt, a banner or a report line never turns a guard on, off or green.
 - A call a guard covers is found by its words (`ghCommandsOf`, `gitCommandsOf`), never one spelling: `gh pr merge --squash 42` is the same merge as `gh pr merge 42 --squash`. A merge that names no PR number is refused, not let through.
-- `agile-forge` is read as `gh`: `argsOf` rewrites the line and `shellWords` the words, so no guard needs a second pattern. `program()` in `register.tsx` picks who answers the guards' own reads.
+- `agile-forge` takes `gh`'s arguments: every pattern that looks for the program `gh` names both. Never rewrite one into the other: a branch or a path can hold the name. `program()` in `register.tsx` picks who answers the guards' own reads.
 - A gate that cannot read its source refuses. When the hook throws, guarded calls are refused (the `.catch` on `tool.call`).
 
 **Review credit** (`hooks/state/review.ts`, `guardsAfter`)

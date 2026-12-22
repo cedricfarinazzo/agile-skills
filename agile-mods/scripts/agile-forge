@@ -74,6 +74,9 @@ class Api:
 
     def call(self, path, method="GET", body=None, raw=False, ok=()):
         path = path if path.startswith("/") else f"/repos/{self.repo}/{path}"
+        # a fragment is dropped and a dot segment may be resolved on the way: the server would see another path
+        if re.search(r"[#\\\s\x00-\x1f\x7f]", path) or re.search(r"/\.{1,2}(/|$)", path.split("?")[0]):
+            raise Fail(f"agile-forge: not a valid API path: {path!r}", 2)
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(f"{self.base}/api/v1{path}", data=data, method=method)
         req.add_header("Authorization", f"token {self.token}")
@@ -635,7 +638,12 @@ def repo_view(api, args):
 
 
 # the writes the workflow makes through the API; a branch changes with git push, a merge with pr merge
-API_WRITES = re.compile(r"^/repos/[^/]+/[^/]+/(issues/\d+/(comments|labels)|issues/comments/\d+|pulls/\d+/reviews(/\d+/comments)?)$")
+API_WRITES = {
+    r"issues/\d+/comments": {"POST"},
+    r"issues/comments/\d+": {"PATCH", "DELETE"},
+    r"issues/\d+/labels(/\d+)?": {"POST", "PUT", "DELETE"},
+    r"pulls/\d+/reviews(/\d+/comments)?": {"POST"},
+}
 
 
 def api_call(api, args):
@@ -651,7 +659,8 @@ def api_call(api, args):
         body = dict(f.split("=", 1) for f in o["field"])
     method = o.get("method", "GET" if body is None else "POST").upper()
     if method != "GET":
-        if not API_WRITES.match(bare):
+        m = re.fullmatch(r"/repos/[\w.-]+/[\w.-]+/([\w/]+)", path)
+        if not m or not any(re.fullmatch(p, m.group(1)) and method in ok for p, ok in API_WRITES.items()):
             raise Fail("agile-forge: api writes only comments, reviews and labels; use git push, agile-forge pr and agile-forge label for the rest", 2)
         return show(api.call(path, method, body), o)
     got = None

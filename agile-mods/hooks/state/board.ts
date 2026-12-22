@@ -274,7 +274,7 @@ export function observeStart(prior: Board, tool: string, args: Record<string, un
     const seen = next.prs[pr]?.seen ?? {}
     return withPr(next, pr, { step, seen: { ...seen, [step]: (seen[step] ?? 0) + 1 } })
   }
-  const merge = tool === 'Bash' ? str(args.command).match(/\bgh pr merge\s+(\d+)/) : null
+  const merge = tool === 'Bash' ? str(args.command).match(/\b(?:gh|agile-forge) pr merge\s+(\d+)/) : null
   if (merge) return withPr(board, Number(merge[1]), { step: '3f merge' })
   if (tool.endsWith('__merge_pull_request') && typeof args.pullNumber === 'number') return withPr(board, args.pullNumber, { step: '3f merge' })
   return board

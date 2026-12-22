@@ -46,11 +46,6 @@ const mcpName = (tool: string) => tool.match(/^mcp__.+?__(.+)$/)?.[1] ?? ''
 
 const unquoted = (command: string) => command.replace(/'[^']*'/g, "''").replace(/"(?:[^"\\]|\\.)*"/g, '""')
 
-/** `agile-forge`, the plugin agile-forge's gh for a Forgejo server, takes gh's arguments: read as `gh`, every guard holds it the same way. `agile-forge host`, its one command of its own, only prints which server it is. */
-const asGhWords = (words: string[]) => words.map((w, i) => (words[i + 1] === 'host' ? w : w.replace(/(^|\/)agile-forge$/, '$1gh')))
-/** A command line with `agile-forge` written as `gh`, for the checks that read the raw text. */
-export const asGh = (command: string) => command.replace(/(?<![\w.-])agile-forge(?![\w./-]|\s+host\b)/g, 'gh')
-
 /**
  * A line split as the shell splits it: segments at `;` `|` `&` `(` `)`, a lone `{` or `}`, backticks and
  * newlines, words at blanks, with quotes and backslashes resolved (`"git"`, `gi''t`, `g\\it` and
@@ -103,7 +98,7 @@ export function shellWords(command: string): string[][] {
     }
   }
   endSegment()
-  return segments.map(asGhWords)
+  return segments
 }
 
 // programs that print or search and run nothing else: a git word in their arguments is text
@@ -120,7 +115,7 @@ function textOnly(command: string): boolean {
 
 // programs that run text as commands: a shell, an interpreter, eval, source, xargs
 // commands a line may run beside a git word that names push and still be read: git and gh themselves, cd, and the print/search programs
-const SAFE_PROGRAM = /^(\S*\/)?(git|gh|cd|grep|egrep|fgrep|rg|echo|printf|cat|head|tail|wc|ls)$/
+const SAFE_PROGRAM = /^(\S*\/)?(git|gh|agile-forge|cd|grep|egrep|fgrep|rg|echo|printf|cat|head|tail|wc|ls)$/
 
 /** The program a segment runs: its first word after env assignments. */
 const programOf = (words: string[]) => words.find(w => !/^\w+=/.test(w)) ?? ''
@@ -134,7 +129,7 @@ function safeSegment(words: string[], list: RegExp): boolean {
 // where git and gh take message text: a word here that names git push is a message, not a command
 const MESSAGE_FLAG = /^(-m|--message|-b|--body|-t|--title|--notes|--subject)$/
 const isMessage = (words: string[], k: number) =>
-  /^(\S*\/)?(git|gh)$/.test(words[0] ?? '') && (MESSAGE_FLAG.test(words[k - 1] ?? '') || /^--(message|body|title|notes|subject)=/.test(words[k]!))
+  /^(\S*\/)?(git|gh|agile-forge)$/.test(words[0] ?? '') && (MESSAGE_FLAG.test(words[k - 1] ?? '') || /^--(message|body|title|notes|subject)=/.test(words[k]!))
 
 /** A heredoc's body is data for the command that reads it: left out of the words, kept for the text checks. */
 export const withoutHeredocs = (command: string) => command.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\t*\2(?=\n|$)/g, '')
@@ -175,7 +170,7 @@ export function hiddenPush(command: string): boolean {
   if (textOnly(command)) return false
   const body = dataHeredocsOut(command)
   // gh runs no git: its arguments (`--event push`, a --body) are data
-  const segments = shellWords(withoutHeredocs(body)).filter(words => !/(^|\/)gh$/.test(programOf(words)))
+  const segments = shellWords(withoutHeredocs(body)).filter(words => !/(^|\/)(gh|agile-forge)$/.test(programOf(words)))
   // per segment: a computed command beside a push word, with no git push the words show in that segment
   if (segments.some(words => words.some(w => w.includes('$')) && words.includes('push') && !words.some((w, i) => /(^|\/)git$/.test(w) && pushAt(words, i) >= 0))) return true
   const names = (t: string) => /\bgit\b/.test(t) && /\bpush\b/.test(t)
@@ -191,7 +186,7 @@ export function hiddenPush(command: string): boolean {
 }
 
 // a heredoc read by one of these is data: written to a file, or a git or gh message
-const DATA_READER = /^(\S*\/)?(cat|tee|git|gh)$/
+const DATA_READER = /^(\S*\/)?(cat|tee|git|gh|agile-forge)$/
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1([^\n]*)\n([\s\S]*?)\n\t*\2(?=\n|$)/g
 /** The program a heredoc feeds: the first word of its command, after env assignments and a `cd … &&`. */
 function heredocReader(command: string, at: number): string {
@@ -224,7 +219,7 @@ function substitutionsOf(command: string): string[] {
 
 /** Whether a git or gh segment takes word k as text: a message (`-am` too), or what git log searches for. */
 const isText = (words: string[], k: number) =>
-  /^(\S*\/)?(git|gh)$/.test(programOf(words)) &&
+  /^(\S*\/)?(git|gh|agile-forge)$/.test(programOf(words)) &&
   (MESSAGE_FLAG.test(words[k - 1] ?? '') || /^(--grep|-S|-G)$/.test(words[k - 1] ?? '') ||
     // bundled (`-am`) only where git takes a message
     (/^-[a-z]*m$/.test(words[k - 1] ?? '') && words.some(w => /^(commit|tag|notes|merge|stash)$/.test(w))) || /^(--(message|body|title|notes|subject|grep)=|-[SG])/.test(words[k]!))
@@ -235,7 +230,7 @@ const isText = (words: string[], k: number) =>
  * segment starts at `pr` or `issue`, its program computed before a split (`$(…) pr merge`); -2 when nowhere.
  */
 function ghAt(words: string[]): number {
-  const g = words.findIndex(w => /(^|\/)gh$/.test(w))
+  const g = words.findIndex(w => /(^|\/)(gh|agile-forge)$/.test(w))
   if (g >= 0) return g
   const sub = words.findIndex((w, i) => /^(pr|issue)$/.test(w) && GH_VERB.test(words[i + 1] ?? ''))
   const computed = words.findIndex(w => w.includes('$'))
@@ -268,13 +263,13 @@ function ghCommandsOf(command: string, depth = 0): GhCommand[] {
         repo = true
       }
       // behind a computed program, what stands before `pr` is its own wrapper or options
-      const from = /(^|\/)gh$/.test(words[g] ?? '') ? 0 : Math.max(0, rest.findIndex(w => /^(pr|issue)$/.test(w)))
+      const from = /(^|\/)(gh|agile-forge)$/.test(words[g] ?? '') ? 0 : Math.max(0, rest.findIndex(w => /^(pr|issue)$/.test(w)))
       found.push({ words: rest.slice(from), repo })
     }
     if (depth < 4 && !reads) {
       // text a program could run, a git alias or pager (`-c alias.x='!gh …'`) included
       words.forEach((w, k) => {
-        if (/\s/.test(w) && /(\b|^-[A-Za-z]+?)gh\b/.test(w) && !isText(words, k)) found.push(...ghCommandsOf(w.replace(/^[\w.-]+=/, '').replace(/^!/, '').replace(/^-[A-Za-z]+?(?=gh\b)/, ''), depth + 1))
+        if (/\s/.test(w) && /(\b|^-[A-Za-z]+?)(gh|agile-forge)\b/.test(w) && !isText(words, k)) found.push(...ghCommandsOf(w.replace(/^[\w.-]+=/, '').replace(/^!/, '').replace(/^-[A-Za-z]+?(?=(gh|agile-forge)\b)/, ''), depth + 1))
       })
     }
   }
@@ -299,7 +294,7 @@ function hiddenGh(command: string, verb: RegExp): boolean {
   const runs = segments.some(s => RUNNER.test(programOf(s)))
   const words = [...segments.flatMap(s => s.filter((_, k) => runs || !isText(s, k))), ...heredocBodies(body)].join(' ').split(/[^\w-]+/)
   // the program may be computed (`echo pr merge 42 | xargs $G`)
-  const gh = words.includes('gh') || segments.some(s => !safeSegment(s, SAFE_PROGRAM) && s.some(w => w.includes('$')))
+  const gh = words.includes('gh') || words.includes('agile-forge') || segments.some(s => !safeSegment(s, SAFE_PROGRAM) && s.some(w => w.includes('$')))
   return gh && words.some((w, i) => /^(pr|issue)$/.test(w) && verb.test(words[i + 1] ?? ''))
 }
 
@@ -660,13 +655,13 @@ function pushAt(words: string[], i: number): number {
 const GITHUB_BRANCH_WRITES = new Set(['push_files', 'create_or_update_file', 'delete_file', 'create_branch', 'update_pull_request_branch'])
 /** Whether a `gh api` call writes: an explicit method other than GET, or fields with no method. */
 function ghApiWrites(command: string): boolean {
-  const call = command.match(/\bgh\s+api\b[^&;|]*/)?.[0]
+  const call = command.match(/\b(?:gh|agile-forge)\s+api\b[^&;|]*/)?.[0]
   if (!call) return false
   const method = call.match(/(?:\s-X\s*|\s--method[=\s]+)([A-Za-z]+)/)?.[1]
   return method ? method.toUpperCase() !== 'GET' : /\s(-f|-F|--field|--raw-field|--input)[=\s]/.test(call)
 }
 // the API writes the loop makes: comments, replies, reviews and labels on issues and PRs (an allowlist: any other write is refused)
-const GH_API_WRITE_OK = /^\/?repos\/[^/\s]+\/[^/\s]+\/(issues\/\d+\/(comments|labels)|issues\/comments\/\d+|pulls\/\d+\/(comments(\/\d+\/replies)?|reviews(\/\d+(\/events)?)?|requested_reviewers)|pulls\/comments\/\d+(\/replies)?)$/
+const GH_API_WRITE_OK = /^\/?repos\/(?!\.\.?\/)[^/\s#%?\\]+\/(?!\.\.?\/)[^/\s#%?\\]+\/(issues\/\d+\/(comments|labels)|issues\/comments\/\d+|pulls\/\d+\/(comments(\/\d+\/replies)?|reviews(\/\d+(\/events)?)?|requested_reviewers)|pulls\/comments\/\d+(\/replies)?)$/
 
 // gh api options that take a value, so the endpoint is the first word that is neither an option nor a value
 const GH_API_VALUED = /^(-X|--method|-f|-F|--field|--raw-field|-H|--header|--input|-q|--jq|-t|--template|--hostname|-p|--preview|--cache)$/
@@ -680,7 +675,7 @@ function ghApiCalls(command: string): { endpoint: string; writes: boolean }[] {
   return shellWords(command).flatMap(words => {
     const calls: { endpoint: string; writes: boolean }[] = []
     words.forEach((w, g) => {
-      if (!/(^|\/)gh$/.test(w)) return
+      if (!/(^|\/)(gh|agile-forge)$/.test(w)) return
       // gh's own options may come before the subcommand (`gh -R o/r api`, `gh --repo=o/r api`)
       let at = g + 1
       while (at < words.length && words[at]!.startsWith('-')) at += /^(-R|--repo|--hostname)$/.test(words[at]!) ? 2 : 1
@@ -712,7 +707,7 @@ function ghApiCalls(command: string): { endpoint: string; writes: boolean }[] {
 function graphqlQueries(command: string): string | undefined {
   const texts: string[] = []
   for (const words of shellWords(command)) {
-    const g = words.findIndex((w, i) => /(^|\/)gh$/.test(w) && words.slice(i + 1).includes('api') && words.slice(i + 1).includes('graphql'))
+    const g = words.findIndex((w, i) => /(^|\/)(gh|agile-forge)$/.test(w) && words.slice(i + 1).includes('api') && words.slice(i + 1).includes('graphql'))
     if (g < 0) continue
     const rest = words.slice(g + 1)
     if (rest.some(w => w === '--input' || /^--input=/.test(w))) return undefined
@@ -753,6 +748,69 @@ const GIT_COMMANDS = new Set(('add am annotate apply archive bisect blame branch
 const GH_COMMANDS = new Set(('agent-task alias api attestation auth browse cache co codespace completion config copilot extension gist gpg-key ' +
   'issue label org pr preview project release repo ruleset run search secret ssh-key status variable workflow help version').split(' '))
 
+const FORGE_CLIENT = /(^|\/)(fj|tea|berg)$/
+const FORGE_GROUP = /^(prs?|pulls?|issues?|repos?|actions|releases?|branch(es)?|tags?|labels?|api|comments?|org|wiki|webhooks?)$/
+const FORGE_READ = /^(view|search|status|list|ls|tasks|\d+)$/
+
+/** Whether a curl call only reads: no method but GET or HEAD, no body, upload or config file, bundled options (`-sXPOST`) included. */
+function curlReads(args: string[]): boolean {
+  let body = false
+  let get = false
+  for (let i = 0; i < args.length; i++) {
+    const w = args[i]!
+    let method: string | undefined
+    if (/^--(request|config|upload-file|json|form\S*)(=|$)/.test(w)) {
+      if (!w.startsWith('--request')) return false
+      method = w.includes('=') ? w.slice(w.indexOf('=') + 1) : (args[++i] ?? '')
+    } else if (/^--data/.test(w)) body = true
+    else if (w === '--get') get = true
+    else if (/^-[^-]/.test(w)) {
+      for (let k = 1; k < w.length; k++) {
+        const o = w[k]!
+        if (/[TFK]/.test(o)) return false
+        if (o === 'G') get = true
+        else if (o === 'X') method = w.slice(k + 1) || (args[++i] ?? '')
+        else if (o === 'd') body = true
+        // the rest of the word, or the next one, is this option's value
+        else if (/[AbcCDeEhHmoPQrtuUwxyYz]/.test(o) && k === w.length - 1) i++
+        if (/[XdAbcCDeEhHmoPQrtuUwxyYz]/.test(o)) break
+      }
+    }
+    if (method !== undefined && !/^(GET|HEAD)$/.test(method)) return false
+  }
+  return !body || get
+}
+
+/**
+ * A Forgejo server's other doors, read from the words the shell resolves, in text another program
+ * runs too: its API called by hand for anything but a plain read, or another client that writes.
+ */
+function forgeDoor(command: string, api = /\/api\/v1\b/.test(command.replace(/["'\\]/g, '')) && /\brepos\//.test(command.replace(/["'\\]/g, '')), depth = 0): string | undefined {
+  if (textOnly(command)) return undefined
+  const body = dataHeredocsOut(command)
+  for (const words of shellWords(withoutHeredocs(body))) {
+    if (safeSegment(words, SAFE_PROGRAM)) continue
+    const client = words.findIndex((w, i) => FORGE_CLIENT.test(w) && FORGE_GROUP.test(words[i + 1] ?? ''))
+    if (client >= 0 && !FORGE_READ.test(words.slice(client + 2).find(w => !w.startsWith('-')) ?? 'list')) {
+      return 'the loop writes to a Forgejo server with git push and agile-forge, where the guards read it, not through another client.'
+    }
+    const curl = words.findIndex(w => /(^|\/)curl$/.test(w))
+    const names = words.some(w => /\/api\/v1\b/.test(w) && !/^\w+=/.test(w))
+    if (api && (curl >= 0 ? !curlReads(words.slice(curl + 1)) : names)) {
+      return 'the loop writes to a Forgejo server with git push and agile-forge, where the guards read it. By hand its API is only read, with a plain curl GET.'
+    }
+    if (depth < 4) for (const w of words) {
+      const inner = /\s/.test(w) ? forgeDoor(w, api, depth + 1) : undefined
+      if (inner) return inner
+    }
+  }
+  if (depth < 4) for (const text of [...substitutionsOf(withoutHeredocs(body)), ...heredocBodies(body)]) {
+    const inner = forgeDoor(text, api, depth + 1)
+    if (inner) return inner
+  }
+  return undefined
+}
+
 /**
  * A write to GitHub the loop must make with git or gh pr, where the guards read it: a branch written
  * through the API or a GitHub MCP tool, a merge through the API, or a git alias or config override
@@ -784,22 +842,18 @@ export function sideDoorDenial(tool: string, args: Record<string, unknown>): str
       if (!fields.length || fields.some(f => !GRAPHQL_WRITE_OK.test(f))) return graphql
     }
   }
-  // a Forgejo server's other doors: its API called by hand, or another client
-  if (!onlyReads(command) && (/\/pulls\/[^\s/]+\/(merge|update)\b/.test(command) || shellWords(command).some(ws => ws.some((w, i) => /(^|\/)(fj|tea|berg)$/.test(w) && ws.slice(i + 1).includes('merge'))))) {
-    return 'the loop merges with gh pr merge <n> --squash --match-head-commit <reviewed sha> (agile-forge pr merge on a Forgejo server), where the 3f gates read it.'
-  }
-  if (/\/api\/v1\/repos\//.test(command) && /\s(-X\s*(?!GET\b)[A-Z]+|--request[=\s]+(?!GET\b)[A-Z]+|-d|--data\S*|--json|-T|--upload-file)\b/.test(command)) {
-    return 'the loop writes to the forge with git push and agile-forge, where the guards read it, not through its API.'
-  }
+  const door = forgeDoor(command)
+  if (door) return door
   if (/\bGIT_CONFIG_(COUNT|KEY_|VALUE_|PARAMETERS|GLOBAL|SYSTEM)/.test(command)) return 'the loop does not override git config through the environment.'
-  if (shellWords(command).some(w => w[0] === 'gh' && w[1] === 'repo' && w[2] === 'sync')) return 'the loop writes to a branch with git push, where the guards read it, not through gh repo sync.'
+  if (shellWords(command).some(w => /^(gh|agile-forge)$/.test(w[0]!) && w[1] === 'repo' && w[2] === 'sync')) return 'the loop writes to a branch with git push, where the guards read it, not through gh repo sync.'
   for (const words of shellWords(command)) {
-    const at = words.findIndex(w => /(^|\/)gh$/.test(w))
+    const at = words.findIndex(w => /(^|\/)(gh|agile-forge)$/.test(w))
     // gh's own options before the subcommand: -R/--repo and --hostname take a value
     let k = at + 1
     while (at >= 0 && k < words.length && words[k]!.startsWith('-')) k += /^(-R|--repo|--hostname)$/.test(words[k]!) ? 2 : 1
     const sub = at < 0 ? undefined : words[k]
     if (sub === undefined) continue
+    if (sub === 'host' && /agile-forge$/.test(words[at]!)) continue // prints which server it is
     if (!GH_COMMANDS.has(sub)) return `the loop runs gh's own commands by name: "gh ${sub}" is not one (an alias or extension could hide a push).`
     if ((sub === 'alias' && words.includes('set')) || sub === 'extension') return 'the loop does not add gh aliases or run gh extensions: either could hide a push.'
   }
@@ -821,7 +875,7 @@ const PAST_CAP = /^agile-merge-review:|:merge-session$|^(Explore|Plan|claude-cod
 export const isBuildWork = (tool: string, args: Record<string, unknown>) =>
   (tool === 'Skill' && /(^|:)(agile-10-implement|implement-[a-z]+)$/.test(str(args.skill))) ||
   (tool === 'Agent' && !PAST_CAP.test(str(args.subagent_type))) ||
-  (tool === 'Bash' && (/\bgh\s+pr\s+create\b/.test(str(args.command)) || ghApiCalls(str(args.command)).some(c => c.writes && /^\/?repos\/[^/]+\/[^/]+\/pulls$/.test(c.endpoint)))) ||
+  (tool === 'Bash' && (/\b(?:gh|agile-forge)\s+pr\s+create\b/.test(str(args.command)) || ghApiCalls(str(args.command)).some(c => c.writes && /^\/?repos\/[^/]+\/[^/]+\/pulls$/.test(c.endpoint)))) ||
   mcpName(tool) === 'create_pull_request'
 
 /**
@@ -889,7 +943,7 @@ export function prHeadOf(tool: string, args: Record<string, unknown>): string | 
   if (mcpName(tool) === 'create_pull_request') return clean(typeof args.head === 'string' ? args.head : undefined)
   const command = str(args.command)
   // `-H` is gh pr create's short --head; for `gh api` it is a request header
-  const flag = /\bgh\s+pr\s+create\b/.test(command) ? '--head|-H' : '--head'
+  const flag = /\b(?:gh|agile-forge)\s+pr\s+create\b/.test(command) ? '--head|-H' : '--head'
   return clean(command.match(new RegExp(`(?:${flag})[ =]+("[^"]+"|'[^']+'|\\S+)`))?.[1] ?? command.match(/\bhead=("[^"]+"|'[^']+'|[^\s&|;]+)/)?.[1])
 }
 
