@@ -58,7 +58,7 @@ Dispatch gotchas:
 
 The project has a single shared Docker Compose stack, so stack access is strictly serial in every mode.
 
-- **`concurrency=0` — fully inline.** Every phase runs in the orchestrator's own context via the Skill tool; no `Agent` call at any layer. Same sequence, resume logic, and receipts (written out and checked explicitly). Required when this skill is itself invoked from a dispatched context (dispatch nesting depth is 1).
+- **`concurrency=0` — fully inline.** Every phase runs in the orchestrator's own context via the Skill tool; no `Agent` call at any layer. Same sequence, resume logic, and receipts (written out and checked explicitly). Required when this skill is itself invoked from a dispatched context (dispatch nesting depth is 1). When the prompt gives a worktree (one of several parallel `build-session`s), work there by absolute path, pass `mode=concurrent` to `implement-code`, and leave the shared checkout alone.
 - **`concurrency=1` — one ticket at a time**, each phase dispatched to its named agent, no worktree.
 - **`concurrency=N>1` (default `2`) — up to N tickets in flight**, each in its own git worktree, running the same per-phase chain independently: one planning, one implementing and one in a fix cycle at the same time is the intended steady state, and a finished ticket frees its slot at once. Read `${CLAUDE_PLUGIN_ROOT}/skills/agile-10-implement/references/concurrency.md` before the first dispatch: worktree setup, admission control, what is deferred to CI, cleanup. It needs CI to run integration and e2e on pull requests; otherwise use `concurrency=1`.
 
@@ -157,7 +157,7 @@ Each sub-skill is idempotent on partial state.
    - **approved** → post `🤖 review`, continue.
    - **cannot-review** (no PR resolved) → re-dispatch once with the PR number from the `pr` receipt; the same verdict again → post a 🤖 blocked comment, skip the ticket.
 6. **Transition + hand off** (`status_change`): move the Story to `in-review-status-name` and post `🤖 agile:phase=status_change` (2–3 lines, PR link, AC coverage, flagged decisions). Verify via `mcp__atlassian__getJiraIssue` before counting it handed off. Never `Done`.
-7. **`git checkout <base-branch>`** before the next ticket, so the next `implement-code` does not branch off this feature branch. `concurrency≤1` only: at `N>1` it would mutate the shared checkout — skip it.
+7. **`git checkout <base-branch>`** before the next ticket, so the next `implement-code` does not branch off this feature branch. Skip it at `N>1` or in a given worktree: it would mutate the shared checkout.
 
 ---
 
