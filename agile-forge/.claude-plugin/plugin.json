@@ -2,7 +2,7 @@
   "name": "agile-forge",
   "displayName": "Agile Forge",
   "description": "gh commands for repositories on a Forgejo or Gitea server: the agile-skills loop runs there unchanged. Pull requests, workflow runs, logs, labels, reviews and merges, same arguments and JSON fields.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "cedricfarinazzo",
     "email": "cedricfarinazzo@gmail.com"

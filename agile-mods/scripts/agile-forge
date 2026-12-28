@@ -444,7 +444,10 @@ def pr_merge(api, args):
         return 0
     if o.get("head") and not (len(o["head"]) >= 7 and sha.startswith(o["head"])):
         raise Fail(f"agile-forge: head commit is {sha}, not {o['head']}: not merged")
-    body = {"Do": how[0], "head_commit_id": sha, "delete_branch_after_merge": bool(o.get("delete"))}
+    # An explicit false overrides the repository's setting, so its value is sent. As on GitHub, it leaves a fork's branch alone.
+    base, head = p["base"].get("repo") or {}, p["head"].get("repo") or {}
+    own = base.get("default_delete_branch_after_merge") and head.get("full_name") == base.get("full_name")
+    body = {"Do": how[0], "head_commit_id": sha, "delete_branch_after_merge": bool(o.get("delete") or own)}
     if how[0] != "rebase":
         body["MergeTitleField"] = o.get("subject") or f"{p['title']} (#{n})"
         if text_of(o) is not None:

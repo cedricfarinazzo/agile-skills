@@ -31,6 +31,7 @@ An option or field it does not support is an error that names it, never ignored.
 - **`headBranch` of a run** started by a pull request is `#<number>`. `run list --branch` and `--commit` find it.
 - **`reviewDecision`** is `APPROVED` only for a review of the current head that still stands. An approval of an older head does not count.
 - **`pr merge --match-head-commit <sha>`** is checked before the call and again by the server.
+- **`pr merge` deletes the branch on the server** when the repository is set to delete branches after a merge, or with `--delete-branch`. The setting leaves a fork's branch alone. The local branch always stays.
 - **`api`** has REST only, no GraphQL. It writes comments, reviews and labels, nothing else.
 - **There is no reply to a review thread.** Answer with `pr comment`, quoting the line.
 - **A workflow the server cannot parse** shows as one failed check with no job. Look at the file first.

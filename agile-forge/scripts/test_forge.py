@@ -246,6 +246,27 @@ def test_merge_retries_while_the_server_computes_then_checks_the_result(s):
     assert s.writes()[-1][2] == {"Do": "squash", "head_commit_id": HEAD, "delete_branch_after_merge": False, "MergeTitleField": "Add cart (#7)"}
 
 
+@pytest.mark.parametrize(
+    ("option", "setting", "head_repo", "deleted"),
+    [
+        ([], True, "o/r", True),
+        ([], False, "o/r", False),
+        (["--delete-branch"], False, "o/r", True),
+        ([], True, "fork/r", False),
+        ([], True, None, False),
+    ],
+    ids=["setting", "no-setting", "option", "branch-of-a-fork", "fork-is-gone"],
+)
+def test_merge_deletes_the_branch_as_the_repository_is_set(s, option, setting, head_repo, deleted):
+    open_pr = pr(head={"ref": "feat", "sha": HEAD, "repo": head_repo and {"full_name": head_repo}},
+                 base={"ref": "main", "repo": {"full_name": "o/r", "default_delete_branch_after_merge": setting}})
+    s.get("pulls/7", [(200, open_pr), (200, {**open_pr, "merged": True})])
+    s.on("POST", "pulls/7/merge", (200, None))
+    r = forge(s, "pr", "merge", "7", "--squash", *option)
+    assert r.returncode == 0, r.stderr
+    assert s.writes()[-1][2]["delete_branch_after_merge"] is deleted
+
+
 @pytest.mark.parametrize("code", [405, 409])
 def test_a_refused_merge_is_a_failure(s, code):
     s.get("pulls/7", pr())
